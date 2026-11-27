@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>مطابقة التواريخ</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: #f3f6f5; color: #192e2b; font: 14px/1.55 system-ui, Tahoma, sans-serif; }
+  .hero { background: #fff; border-bottom: 1px solid #d9e4e1; padding: 13px 20px; }
+  .hero .wrap { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .wrap { max-width: 1100px; margin: auto; }
+  .hero h1 { font-size: 19px; margin: 0; }
+  main { padding: 16px 20px 36px; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+  .stack { display: grid; gap: 10px; }
+  section, aside { background: #fff; border: 1px solid #d9e4e1; border-radius: 10px; padding: 13px; }
+  h2 { font-size: 16px; margin: 0 0 8px; }
+  h3 { font-size: 16px; margin: 0 0 9px; }
+  p { margin: 0 0 12px; }
+  .fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+  label { display: grid; gap: 5px; font-weight: 650; font-size: 14px; }
+  input, select, textarea, button { font: inherit; }
+  input, select, textarea { width: 100%; min-height: 37px; background: #f8faf9; color: #192e2b; border: 1px solid #b9ccc5; padding: 8px 10px; border-radius: 9px; }
+  .date-input { text-align: start; }
+  .date-status { color: #48615b; font-size: 12px; }
+  .date-status:empty { display: none; }
+  input[aria-invalid=true] { border-color: #ad603c; }
+  .date-options { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; }
+  .date-options button { font-size: 12px; padding: 4px 8px; }
+  #assessment:empty { display: none; }
+  .mode { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; border: 0; }
+  .mode label { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 6px; background: #edf3f1; cursor: pointer; }
+  .mode input { width: auto; min-height: 0; margin: 0; accent-color: #1a6355; }
+  .sr-only { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+  :focus-visible { outline: 3px solid #198e79; outline-offset: 2px; }
+  .wide { grid-column: 1 / -1; }
+  .sub { margin-top: 15px; padding-top: 15px; border-top: 1px solid #e1eae7; }
+  .notice { background: #edf7f3; border-radius: 9px; padding: 10px 12px; margin: 12px 0 0; }
+  .notice:empty, #copy-status:empty { display: none; }
+  aside { position: sticky; top: 16px; }
+  .decision { font-size: 17px; line-height: 1.4; margin-top: 10px; color: #164f45; }
+  aside[data-state=closed] .decision, aside[data-state=review] .decision { color: #7b4715; }
+  textarea { min-height: 100px; resize: vertical; margin-bottom: 8px; }
+  button { cursor: pointer; border: 0; padding: 8px 13px; border-radius: 9px; font-weight: 650; }
+  .primary { color: #fff; background: #1a6355; }
+  .secondary { color: #23433b; background: #e9f1ee; }
+  @media (max-width: 720px) { .layout { grid-template-columns: 1fr; } aside { position: static; } }
+  @media (max-width: 420px) { .fields { grid-template-columns: 1fr; } section, aside { padding: 16px; } }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <h1>مطابقة التواريخ</h1>
+    <button class="secondary" type="reset" form="case-form">حالة جديدة</button>
+  </div>
+</header>
+<main class="wrap">
+  <form id="case-form" autocomplete="off">
+    <div class="layout">
+      <div class="stack">
+        <section>
+          <h2>فرق الرخصة والإقامة</h2>
+          <fieldset class="mode">
+            <legend class="sr-only">طريقة الإدخال</legend>
+            <label><input type="radio" name="date-mode" id="date-mode" checked> بالتواريخ</label>
+            <label><input type="radio" name="date-mode" id="manual-mode"> بالمدة</label>
+          </fieldset>
+          <div class="fields" id="date-fields">
+            <div><label for="permit-end">انتهاء أحدث رخصة</label><input class="date-input" type="text" id="permit-end" dir="auto" placeholder="التاريخ" spellcheck="false" aria-describedby="permit-end-status"><div id="permit-end-status" class="date-status" aria-live="polite"></div><div id="permit-end-options" class="date-options" hidden></div></div>
+            <div id="iqama-field"><label for="iqama-end">انتهاء الإقامة</label><input class="date-input" type="text" id="iqama-end" dir="auto" placeholder="التاريخ" spellcheck="false" aria-describedby="iqama-end-status"><div id="iqama-end-status" class="date-status" aria-live="polite"></div><div id="iqama-end-options" class="date-options" hidden></div></div>
+          </div>
+          <div class="fields" id="manual-fields" hidden>
+            <label class="wide">فرق المدة
+              <input type="text" id="manual-gap" dir="auto" spellcheck="false" placeholder="٣ شهور و٢٠ يوم" aria-describedby="manual-gap-status">
+              <span class="date-status" id="manual-gap-status" aria-live="polite"></span>
+            </label>
+            <label>أي تاريخ أبعد؟
+              <select id="manual-order">
+                <option value="">الترتيب</option>
+                <option value="permit">انتهاء الرخصة</option>
+                <option value="iqama">انتهاء الإقامة</option>
+              </select>
+            </label>
+            <label>حالة الرخصة
+              <select id="manual-status">
+                <option value="">الحالة</option>
+                <option value="valid">سارية</option>
+                <option value="expired">منتهية</option>
+              </select>
+            </label>
+          </div>
+          <p class="notice" id="date-note" aria-live="polite"></p>
+
+        </section>
+
+        <section id="validate-section">
+          <h2>نتيجة Validate</h2>
+          <label aria-label="نتيجة Validate">
+            <select id="validate">
+              <option value="">النتيجة</option>
+              <option value="options">خيارات مدد ٣ / ٦ / ٩ / ١٢</option>
+              <option value="unused">الإقامة منتهية وعنده رخصة عمل غير مستخدمة</option>
+            </select>
+          </label>
+        </section>
+
+        <section id="debts" hidden>
+          <h2>كويري المديونيات</h2>
+          <div class="fields">
+            <label>نتيجة الكويري
+              <select id="debt-result">
+                <option value="">النتيجة</option>
+                <option value="yes">عنده مديونية</option>
+                <option value="no">ما عنده مديونية</option>
+              </select>
+            </label>
+            <label id="debt-months-field" hidden>مدة المديونية
+              <input id="debt-months" inputmode="numeric" list="debt-month-options" placeholder="عدد الأشهر">
+              <datalist id="debt-month-options">
+                <option value="3"><option value="6"><option value="9"><option value="12">
+              </datalist>
+            </label>
+          </div>
+          <p class="notice" id="debt-note"></p>
+        </section>
+
+        <section id="interior" hidden>
+          <h2>كويري الداخلية</h2>
+          <div class="fields">
+            <div><label for="interior-start">بداية الرخصة (WorkPermitStartDateG)</label><input class="date-input" type="text" id="interior-start" dir="auto" placeholder="التاريخ" spellcheck="false" aria-describedby="interior-start-status"><div id="interior-start-status" class="date-status" aria-live="polite"></div><div id="interior-start-options" class="date-options" hidden></div></div>
+            <div><label for="interior-end">نهاية الرخصة (WorkPermitEndDateG) · اختياري</label><input class="date-input" type="text" id="interior-end" dir="auto" placeholder="تاريخ النهاية من رد الداخلية" spellcheck="false" aria-describedby="interior-end-status duration-note"><div id="interior-end-status" class="date-status" aria-live="polite"></div><div id="interior-end-options" class="date-options" hidden></div></div>
+            <label class="wide">مطابقة المدة مع Duration
+              <select id="match">
+                <option value="">النتيجة</option>
+                <option value="yes">متماشية</option>
+                <option value="no">غير متماشية</option>
+              </select>
+            </label>
+          </div>
+          <p class="notice" id="duration-note" aria-live="polite"></p>
+          <div class="sub" id="renewal-fields" hidden>
+            <p>راجعي الرخصة السابقة للتأكد من وجود فترة غير مستخدمة.</p>
+            <label>الأشهر غير المستخدمة
+              <input type="text" id="unused-months" inputmode="numeric" placeholder="عدد الأشهر (اختياري)">
+            </label>
+            <details class="sub" id="unused-calculator">
+              <summary>حاسبة الفترة غير المستخدمة</summary>
+              <div class="fields sub">
+                <div><label for="unused-start">بداية الفترة غير المستخدمة</label><input class="date-input" type="text" id="unused-start" dir="auto" placeholder="التاريخ" spellcheck="false" aria-describedby="unused-start-status"><div id="unused-start-status" class="date-status" aria-live="polite"></div><div id="unused-start-options" class="date-options" hidden></div></div>
+                <div><label for="unused-end">نهاية الفترة غير المستخدمة</label><input class="date-input" type="text" id="unused-end" dir="auto" placeholder="التاريخ" spellcheck="false" aria-describedby="unused-end-status"><div id="unused-end-status" class="date-status" aria-live="polite"></div><div id="unused-end-options" class="date-options" hidden></div></div>
+              </div>
+              <p class="notice" id="unused-duration" aria-live="polite"></p>
+            </details>
+          </div>
+        </section>
+      </div>
+      <aside id="result" data-state="waiting" aria-labelledby="result-heading">
+        <h2 id="result-heading">النتيجة</h2>
+        <div aria-live="polite" aria-atomic="true">
+          <h3 class="decision" id="decision"></h3>
+          <p id="assessment"></p>
+        </div>
+        <div id="message-section" class="sub" hidden>
+          <label for="message">الرد</label>
+          <textarea id="message" readonly></textarea>
+          <button class="primary" type="button" id="copy-message">نسخ الرد</button>
+          <p class="notice" id="copy-status" role="status"></p>
+        </div>
+
+      </aside>
+    </div>
+  </form>
+</main>
+
+<script>
+'use strict';
+
+const byId = (id) => document.getElementById(id);
+const value = (id) => byId(id).value;
+const setText = (id, text) => {
+  const element = byId(id);
+  if (element.textContent !== text) element.textContent = text;
+};
+const show = (id, visible) => { byId(id).hidden = !visible; };
+const arabic = new Intl.NumberFormat('ar-SA');
+const riyadh = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit'
+});
+const dayMs = 86400000;
+const form = byId('case-form');
+
+function todayInRiyadh() {
+  const parts = Object.fromEntries(riyadh.formatToParts(new Date()).map(({ type, value }) => [type, value]));
+  return [parts.year, parts.month, parts.day].join('-');
+}
+
+const hijriCalendar = new Intl.DateTimeFormat('en-GB-u-ca-islamic-umalqura-nu-latn', {
+  timeZone: 'UTC', year: 'numeric', month: 'numeric', day: 'numeric'
+});
+const dateLabel = new Intl.DateTimeFormat('ar-SA-u-ca-gregory', {
+  timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric'
+});
+const hijriAliases = [
+  'محرم', 'صفر', 'ربيع الأول|ربيع ١|rabi al awwal', 'ربيع الآخر|ربيع الثاني|ربيع ٢|rabi al thani',
+  'جمادى الأولى|جمادى ١|jumada al awwal', 'جمادى الآخرة|جمادى الثانية|جمادى ٢|jumada al thani',
+  'رجب|rajab', 'شعبان|shaban', 'رمضان|ramadan', 'شوال|shawwal',
+  'ذو القعدة|ذي القعدة|ذو القعده|dhu al qadah', 'ذو الحجة|ذي الحجة|ذو الحجه|dhu al hijjah'
+];
+const gregorianAliases = [
+  ['jan', 'january', 'يناير', 'كانون الثاني'], ['feb', 'february', 'فبراير', 'شباط'],
+  ['mar', 'march', 'مارس', 'آذار'], ['apr', 'april', 'أبريل', 'نيسان'],
+  ['may', 'مايو', 'أيار'], ['jun', 'june', 'يونيو', 'حزيران'], ['jul', 'july', 'يوليو', 'تموز'],
+  ['aug', 'august', 'أغسطس', 'آب'], ['sep', 'sept', 'september', 'سبتمبر', 'أيلول'],
+  ['oct', 'october', 'أكتوبر', 'تشرين الأول'], ['nov', 'november', 'نوفمبر', 'تشرين الثاني'],
+  ['dec', 'december', 'ديسمبر', 'كانون الأول']
+];
+
+function normalizeText(text) {
+  return text.normalize('NFKC')
+    .replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (digit) => String(digit.charCodeAt(0) & 15))
+    .replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
+    .replace(/[\u0640\u064b-\u065f]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/[‐‑‒–—−]/g, '-')
+    .replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+const namedMonths = new Map();
+[gregorianAliases, hijriAliases.map((group) => group.split('|'))].forEach((months, calendar) => {
+  months.forEach((aliases, index) => {
+    aliases.forEach((alias) => namedMonths.set(normalizeText(alias), { month: index + 1, hijri: calendar === 1 }));
+  });
+});
+
+function isoDate(date) {
+  return date.toISOString().slice(0, 10);
+}
+
+function gregorianDate(year, month, day) {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date : null;
+}
+
+function hijriDate(year, month, day) {
+  if (day > 30) return null;
+  const target = year * 10000 + month * 100 + day;
+  const estimate = Math.floor(Date.UTC(Math.floor(year * 0.970224 + 621.57), 0, 1) / dayMs);
+  let low = estimate - 730;
+  let high = estimate + 730;
+  while (low <= high) {
+    const middle = Math.floor((low + high) / 2);
+    const date = new Date(middle * dayMs);
+    const parts = Object.fromEntries(hijriCalendar.formatToParts(date).map(({ type, value }) => [type, Number(value)]));
+    const code = parts.year * 10000 + parts.month * 100 + parts.day;
+    if (code === target) return date;
+    if (code < target) low = middle + 1;
+    else high = middle - 1;
+  }
+  return null;
+}
+
+function parseDates(raw) {
+  let text = normalizeText(raw).replace(/^["']|["']$/g, '').trim();
+  let calendar;
+  const era = text.match(/\s*(هجري(?:ة)?|ميلادي(?:ة)?|ah|ad|ce|ه|م)$/u);
+  if (era && /^[\d]/.test(text) && /\d\s*$/.test(text.slice(0, era.index))) {
+    calendar = /^(?:هجري|ه|ah)/u.test(era[1]);
+    text = text.slice(0, era.index).trim();
+  }
+  text = text.replace(/[t ](?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:[.,]\d+)?)?(?: ?(?:am|pm))?(?: ?(?:z|utc|gmt|[+-]\d{2}:?\d{2}))?$/i, '').trim();
+
+  const candidates = [];
+  function add(year, month, day, namedCalendar) {
+    [year, month, day] = [year, month, day].map(Number);
+    const hijri = namedCalendar ?? calendar ?? (year >= 1300 && year <= 1599);
+    if (namedCalendar !== undefined && calendar !== undefined && namedCalendar !== calendar) return;
+    if (month < 1 || month > 12 || day < 1 || day > 31) return;
+    if (hijri ? year < 1300 || year > 1599 : year < 1000 || year > 9999) return;
+    const date = hijri ? hijriDate(year, month, day) : gregorianDate(year, month, day);
+    if (date && !candidates.some((item) => +item.date === +date)) candidates.push({ date, hijri });
+  }
+
+  const firstYear = text.match(/^(\d{4})[\s./-]+(\d{1,2})[\s./-]+(\d{1,2})$/);
+  const lastYear = text.match(/^(\d{1,2})[\s./-]+(\d{1,2})[\s./-]+(\d{4})$/);
+  if (firstYear) {
+    add(firstYear[1], firstYear[2], firstYear[3]);
+    const iso = /^\d{4}-\d{2}-\d{2}$/.test(text);
+    if (!iso || candidates.length === 0) add(firstYear[1], firstYear[3], firstYear[2]);
+  } else if (lastYear) {
+    add(lastYear[3], lastYear[2], lastYear[1]);
+    add(lastYear[3], lastYear[1], lastYear[2]);
+  } else if (/^\d{8}$/.test(text)) {
+    add(text.slice(0, 4), text.slice(4, 6), text.slice(6, 8));
+    add(text.slice(0, 4), text.slice(6, 8), text.slice(4, 6));
+    add(text.slice(4), text.slice(2, 4), text.slice(0, 2));
+    add(text.slice(4), text.slice(0, 2), text.slice(2, 4));
+  } else {
+    const words = text.replace(/[,،./-]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const dayFirst = words.match(/^(\d{1,2}) (.+) (\d{4})$/);
+    const monthFirst = words.match(/^(.+?) (\d{1,2}) (\d{4})$/);
+    const yearFirst = words.match(/^(\d{4}) (.+) (\d{1,2})$/);
+    for (const parts of [
+      dayFirst && [dayFirst[3], dayFirst[2], dayFirst[1]],
+      monthFirst && [monthFirst[3], monthFirst[1], monthFirst[2]],
+      yearFirst && [yearFirst[1], yearFirst[2], yearFirst[3]]
+    ]) {
+      if (!parts) continue;
+      const [year, name, day] = parts;
+      const named = namedMonths.get(name);
+      if (named) add(year, named.month, day, named.hijri);
+    }
+  }
+  return candidates;
+}
+
+const dateReadings = new Map();
+function dateValue(id) {
+  const input = byId(id);
+  const raw = input.value.trim();
+  if (dateReadings.get(id)?.raw === raw) return dateReadings.get(id).date;
+
+  const status = byId(id + '-status');
+  const options = byId(id + '-options');
+  const candidates = raw ? parseDates(raw) : [];
+  const resolved = candidates.length === 1 ? candidates[0] : null;
+  dateReadings.set(id, { raw, date: resolved?.date ?? null });
+  options.replaceChildren();
+  options.hidden = candidates.length < 2;
+  input.setAttribute('aria-invalid', String(Boolean(raw && !resolved)));
+
+  if (resolved) {
+    status.textContent = (resolved.hijri ? 'أم القرى ← ' : '') + dateLabel.format(resolved.date);
+  } else if (candidates.length > 1) {
+    status.textContent = 'التاريخ المقصود';
+    for (const { date } of candidates) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'secondary';
+      button.textContent = dateLabel.format(date);
+      button.addEventListener('click', () => {
+        input.value = isoDate(date);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.focus();
+      });
+      options.append(button);
+    }
+  } else {
+    status.textContent = raw ? 'صيغة غير واضحة · YYYY-MM-DD' : '';
+  }
+  return resolved?.date ?? null;
+}
+
+function addMonths(date, months) {
+  const shifted = new Date(date);
+  shifted.setUTCDate(1);
+  shifted.setUTCMonth(shifted.getUTCMonth() + months + 1, 0);
+  shifted.setUTCDate(Math.min(date.getUTCDate(), shifted.getUTCDate()));
+  return shifted;
+}
+
+function calendarDuration(start, end) {
+  let months = (end.getUTCFullYear() - start.getUTCFullYear()) * 12;
+  months += end.getUTCMonth() - start.getUTCMonth();
+  if (addMonths(start, months) > end) months--;
+  const days = (end - addMonths(start, months)) / dayMs;
+  const total = (end - start) / dayMs;
+  return { months, days, total };
+}
+
+function formatDuration({ months, days, total }) {
+  return arabic.format(months) + ' شهر و' + arabic.format(days) + ' يوم (' + arabic.format(total) + ' يوم إجمالًا)';
+}
+
+function readManualGap(text) {
+  const raw = normalizeText(text);
+  if (!raw) return null;
+  const dayOnly = raw.match(/^(\d+)\s*(?:يوم(?:ا)?|ايام|days?|d)$/);
+  const monthAndDays = raw.match(/^(\d+)(?:\s*(?:شهر(?:ا)?|شهور|اشهر|months?|mo)(?:\s*(?:و|and)?\s*(\d+)\s*(?:يوم(?:ا)?|ايام|days?|d))?)?$/);
+  if (!dayOnly && !monthAndDays) return null;
+  const months = dayOnly ? 0 : Number(monthAndDays[1]);
+  const days = Number(dayOnly?.[1] ?? monthAndDays[2] ?? 0);
+  return Number.isSafeInteger(months) && days <= 30 ? { months, days } : null;
+}
+
+function outcome(state, title, explanation, message = '') {
+  return { state, title, explanation, message };
+}
+
+function sheetOutcome(debtMonths) {
+  const date = new Date(todayInRiyadh() + 'T00:00:00Z');
+  const hours = [4, 5, 6].includes(date.getUTCDay()) ? 72 : 48;
+  const explanation = 'أضيفي مدة المديونية (' + arabic.format(debtMonths) + ' شهر) إلى الشيت.';
+  const message = 'جاري التحديث، يرجى التحقق بعد ' + hours +
+    ' ساعة واختيار الفترة الصحيحة لتجديد الإقامة في منصة أبشر/مقيم.';
+  const manualRenewal = debtMonths > 12
+    ? '\nوفي حال عدم توفر الخيار، يمكن تجديد الإقامة يدويًا من الجوازات.'
+    : '';
+  return outcome('ready', 'أضيفي التذكرة للشيت', explanation, message + manualRenewal);
+}
+
+function renewalOutcome(period, unusedText) {
+  const unused = Number(unusedText);
+  if (!/^\d*$/.test(unusedText) || !Number.isSafeInteger(unused)) {
+    return outcome('waiting', 'راجعي الأشهر غير المستخدمة', 'أدخلي عدد الأشهر الكاملة.');
+  }
+  const renew = period.months + unused;
+  const details = arabic.format(period.months) + ' شهر مكتمل من الرخصة الحالية + ' +
+    arabic.format(unused) + ' شهر غير مستخدم = ' + arabic.format(renew) + ' شهر.';
+  if (!Number.isSafeInteger(renew) || renew < 3 || renew % 3 !== 0) {
+    return outcome('review', 'راجعي مجموع الأشهر', details + ' لازم يكون المجموع من مضاعفات ٣ أشهر.');
+  }
+  const unit = renew <= 10 ? ' أشهر' : ' شهرًا';
+  const base = 'لتجديد الإقامة، يرجى اختيار خيار (' + renew + unit +
+    ') عند تجديد الإقامة في منصة أبشر/مقيم.\n';
+  const ending = renew > 12
+    ? 'وفي حال عدم توفر الخيار، يمكن تجديد الإقامة يدويًا من الجوازات.'
+    : 'في حال وجود مشكلة، يرجى تزويدنا بصورة عن الملاحظة الظاهرة لكم.';
+  return outcome('ready', 'تجديد الإقامة لمدة ' + arabic.format(renew) + unit, details, base + ending);
+}
+
+function getOutcome({ validate, debt, debtMonths, match, sameValidDate, interiorEnd, period, unusedText, unusedPending }) {
+  if (sameValidDate) {
+    const date = dateLabel.format(sameValidDate);
+    return outcome('closed', 'ما تنضاف للشيت', 'تاريخ الانتهاء متطابق.',
+      'آخر تجديد لرخصة العمل كان حتى تاريخ ' + date + '، والإقامة سارية حتى تاريخ ' +
+      date + ' (الرخصة والإقامة ساريتان لنفس التاريخ). لا توجد مشكلة تقنية.');
+  }
+  if (!validate) return outcome('waiting', 'بانتظار Validate', '');
+  if (validate === 'options' && !debt) return outcome('waiting', 'شيّكي كويري المديونيات', '');
+  if (validate === 'options' && debt === 'yes') {
+    return debtMonths ? sheetOutcome(debtMonths) : outcome('waiting', 'مدة المديونية مطلوبة', '');
+  }
+  if (!period) return outcome('waiting', 'أكملي تواريخ الرخصة', '');
+  if (!match) return outcome('waiting', 'قارني المدة مع Duration في الرسبونس', '');
+  if (match === 'yes') {
+    return outcome('closed', 'ما تنضاف للشيت', 'المدة متماشية مع Duration.',
+      'آخر تجديد لرخصة العمل كان حتى تاريخ ' + dateLabel.format(interiorEnd) +
+      '، ولا توجد مشكلة تقنية في رخصة العمل.');
+  }
+  if (unusedPending) return outcome('waiting', 'أكملي تواريخ الفترة غير المستخدمة', '');
+  return renewalOutcome(period, unusedText);
+}
+
+function render() {
+  const permit = dateValue('permit-end');
+  const iqama = dateValue('iqama-end');
+  const validate = value('validate');
+  const debt = value('debt-result');
+  const debtInput = normalizeText(value('debt-months'));
+  const debtMonths = /^\d+$/.test(debtInput) && Number.isSafeInteger(Number(debtInput))
+    ? Number(debtInput) : 0;
+  const interiorStart = dateValue('interior-start');
+  const enteredInteriorEnd = dateValue('interior-end');
+  const interiorEnd = value('interior-end').trim() ? enteredInteriorEnd : permit;
+  const match = value('match');
+  const unusedStart = dateValue('unused-start');
+  const unusedEnd = dateValue('unused-end');
+  const unusedPeriod = unusedStart && unusedEnd && unusedEnd >= unusedStart ? calendarDuration(unusedStart, unusedEnd) : null;
+  const manualUnused = normalizeText(value('unused-months'));
+  const unusedText = manualUnused || (unusedPeriod ? String(unusedPeriod.months) : '');
+  const unusedPending = !manualUnused && !unusedPeriod &&
+    Boolean(value('unused-start').trim() || value('unused-end').trim());
+  const period = interiorStart && interiorEnd && interiorEnd >= interiorStart
+    ? calendarDuration(interiorStart, interiorEnd) : null;
+  const manual = byId('manual-mode').checked;
+  const gapInput = value('manual-gap').trim();
+  const gap = manual ? readManualGap(gapInput) : null;
+  const manualOrder = value('manual-order');
+  const manualStatus = value('manual-status');
+  const today = todayInRiyadh();
+  const manualSameDate = gap?.months === 0 && gap.days === 0 && manualStatus === 'valid';
+  const sameValidDate = (!manual || manualSameDate) && permit && iqama &&
+    +permit === +iqama && isoDate(permit) >= today ? permit : null;
+  const showInterior = !sameValidDate && (validate === 'unused' || (validate === 'options' && debt === 'no'));
+  const showDebt = !sameValidDate && validate === 'options';
+  show('validate-section', !sameValidDate);
+  show('manual-fields', manual);
+  show('date-fields', !manual || manualSameDate || showInterior);
+  show('iqama-field', !manual || manualSameDate);
+  show('debts', showDebt);
+  show('debt-months-field', showDebt && debt === 'yes');
+  show('interior', showInterior);
+  show('renewal-fields', showInterior && match === 'no');
+
+  let dateNote = '';
+  if (!manual && permit && iqama) {
+    const later = permit >= iqama ? permit : iqama;
+    const earlier = permit >= iqama ? iqama : permit;
+    const order = permit > iqama ? 'الرخصة تنتهي بعد الإقامة. ' : permit < iqama ? 'الإقامة تنتهي بعد الرخصة. ' : '';
+    dateNote = order + 'الفرق ' + formatDuration(calendarDuration(earlier, later)) + '.';
+  }
+  const gapInvalid = manual && Boolean(gapInput) && !gap;
+  byId('manual-gap').setAttribute('aria-invalid', String(gapInvalid));
+  setText('manual-gap-status', gapInvalid ? 'الأشهر والأيام · ٣ شهور و٢٠ يوم.' : '');
+  if (manual && gap && manualOrder && !manualSameDate) {
+    dateNote = manualOrder === 'permit' ? 'الرخصة تنتهي بعد الإقامة.' : 'الإقامة تنتهي بعد الرخصة.';
+  }
+  setText('date-note', dateNote.trim());
+  const knownDebtMonths = [3, 6, 9, 12].includes(debtMonths);
+  const debtNote = debt === 'no' ? 'كمّلي على كويري الداخلية.' :
+    debt === 'yes' && knownDebtMonths ? 'مبلغ المديونية حسب المدة ' + arabic.format(debtMonths / 3 * 25) + ' ريال.' : '';
+  byId('debt-months').setAttribute('aria-invalid', String(Boolean(debtInput && !debtMonths)));
+  setText('debt-note', debtNote);
+  setText('duration-note', period ? 'المدة بين التاريخين ' + formatDuration(period) + '. قارنيها مع Duration في الرسبونس.' :
+    interiorStart && interiorEnd ? 'نهاية الرخصة قبل بدايتها.' : 'إذا تركتِ النهاية فاضية، تُستخدم نهاية الرخصة من كويري Work Permit.');
+  setText('unused-duration', unusedPeriod ? formatDuration(unusedPeriod) +
+    (unusedPeriod.days ? ' (الأشهر الكاملة تدخل في حساب التجديد).' : '') :
+    unusedStart && unusedEnd ? 'نهاية الفترة قبل بدايتها.' : '');
+
+  const result = getOutcome({ validate, debt, debtMonths, match, sameValidDate, interiorEnd, period, unusedText, unusedPending });
+  byId('result').dataset.state = result.state;
+  setText('decision', result.title);
+  setText('assessment', result.explanation);
+  show('message-section', Boolean(result.message));
+  if (byId('message').value !== result.message) {
+    byId('message').value = result.message;
+    setText('copy-status', '');
+  }
+}
+
+form.addEventListener('submit', (event) => event.preventDefault());
+form.addEventListener('input', (event) => {
+  if (['permit-end', 'interior-start', 'interior-end'].includes(event.target.id)) {
+    byId('match').value = '';
+  }
+  render();
+});
+form.addEventListener('reset', () => {
+  requestAnimationFrame(() => {
+    byId('unused-calculator').open = false;
+    setText('copy-status', '');
+    render();
+    byId('permit-end').focus();
+  });
+});
+
+window.addEventListener('focus', render);
+
+byId('copy-message').addEventListener('click', async () => {
+  render();
+  const message = byId('message');
+  if (!message.value) return;
+  try {
+    await navigator.clipboard.writeText(message.value);
+    setText('copy-status', 'تم نسخ الرد.');
+  } catch {
+    message.focus();
+    message.select();
+    const copied = document.execCommand('copy');
+    setText('copy-status', copied ? 'تم نسخ الرد.' : 'حددت لك النص. انسخيه من لوحة المفاتيح.');
+  }
+});
+
+render();
+</script>
+</body>
+</html>
