@@ -448,7 +448,12 @@ function elapsedUnusedOutcome(iqama, today) {
   if (!iqama) return outcome('waiting', 'أدخلي تاريخ انتهاء الإقامة', '');
   const todayDate = new Date(today + 'T00:00:00Z');
   if (iqama >= todayDate) {
-    return outcome('review', 'الإقامة سارية حتى تاريخ انتهائها', '');
+    const expiry = dateLabel.format(iqama);
+    const timing = +iqama === +todayDate
+      ? 'الإقامة تنتهي اليوم (' + expiry + '). '
+      : 'الإقامة تنتهي في ' + expiry + '. ';
+    return outcome('closed', 'ما تنضاف للشيت في هذا المسار',
+      timing + 'المدة من انتهاء الإقامة إلى اليوم: ٠ يوم. الفرق المعروض فوق هو بين تاريخ انتهاء الإقامة وتاريخ انتهاء الرخصة.');
   }
 
   const elapsed = calendarDuration(iqama, todayDate);
