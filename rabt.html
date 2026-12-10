@@ -104,6 +104,7 @@
               <option value="">النتيجة</option>
               <option value="options">خيارات مدد ٣ / ٦ / ٩ / ١٢</option>
               <option value="active">عنده رخصة سارية في البلديات</option>
+              <option value="active-expired-iqama">الرخصة سارية والإقامة منتهية</option>
               <option value="unused">الإقامة منتهية وعنده رخصة عمل غير مستخدمة</option>
             </select>
           </label>
@@ -140,8 +141,11 @@
           </label>
           <div class="fields sub" id="interior-dates" hidden>
             <div><label for="interior-start">بداية الرخصة (WorkPermitStartDateG)</label><input class="date-input" type="text" id="interior-start" dir="auto" placeholder="التاريخ" spellcheck="false" aria-describedby="interior-start-status"><div id="interior-start-status" class="date-status" aria-live="polite"></div><div id="interior-start-options" class="date-options" hidden></div></div>
-            <div><label for="interior-end">نهاية الرخصة (WorkPermitEndDateG) · اختياري</label><input class="date-input" type="text" id="interior-end" dir="auto" placeholder="تاريخ النهاية من رد الداخلية" spellcheck="false" aria-describedby="interior-end-status duration-note"><div id="interior-end-status" class="date-status" aria-live="polite"></div><div id="interior-end-options" class="date-options" hidden></div></div>
+            <div><label for="interior-end" id="interior-end-label">نهاية الرخصة (WorkPermitEndDateG) · اختياري</label><input class="date-input" type="text" id="interior-end" dir="auto" placeholder="تاريخ النهاية من رد الداخلية" spellcheck="false" aria-describedby="interior-end-status duration-note"><div id="interior-end-status" class="date-status" aria-live="polite"></div><div id="interior-end-options" class="date-options" hidden></div></div>
             <div id="previous-start-field" hidden><label for="previous-start">بداية الرخصة السابقة (WorkPermitStartDateG)</label><input class="date-input" type="text" id="previous-start" dir="auto" placeholder="التاريخ" spellcheck="false" aria-describedby="previous-start-status"><div id="previous-start-status" class="date-status" aria-live="polite"></div><div id="previous-start-options" class="date-options" hidden></div></div>
+            <label id="interior-duration-field" hidden>Duration من كويري الداخلية (بالأشهر)
+              <input id="interior-duration" inputmode="numeric" placeholder="مثال: ٩">
+            </label>
             <label class="wide" id="match-field">مطابقة المدة مع Duration
               <select id="match">
                 <option value="">النتيجة</option>
@@ -403,16 +407,41 @@ function outcome(state, title, explanation, message = '') {
   return { state, title, explanation, message };
 }
 
-function sheetOutcome(debtMonths) {
+function sheetOutcome(months, label = 'مدة المديونية', comparison = '') {
   const date = new Date(todayInRiyadh() + 'T00:00:00Z');
   const hours = [4, 5, 6].includes(date.getUTCDay()) ? 72 : 48;
-  const explanation = 'أضيفي مدة المديونية (' + arabic.format(debtMonths) + ' شهر) إلى الشيت.';
+  const explanation = comparison + 'أضيفي ' + label + ' (' + arabic.format(months) + ' شهر) إلى الشيت.';
   const message = 'جاري التحديث، يرجى التحقق بعد ' + hours +
     ' ساعة واختيار الفترة الصحيحة لتجديد الإقامة في منصة أبشر/مقيم.';
-  const manualRenewal = debtMonths > 12
+  const manualRenewal = months > 12
     ? '\nوفي حال عدم توفر الخيار، يمكن تجديد الإقامة يدويًا من الجوازات.'
     : '';
   return outcome('ready', 'أضيفي التذكرة للشيت', explanation, message + manualRenewal);
+}
+
+function activeExpiredIqamaOutcome({ iqama, interiorStart, interiorEnd, period, interiorDuration, today }) {
+  if (!iqama || !interiorStart || !interiorEnd) {
+    return outcome('waiting', 'أكملي تواريخ الرخصة والإقامة', 'أدخلي بداية ونهاية الرخصة من كويري الداخلية وتاريخ انتهاء الإقامة.');
+  }
+  if (!/^\d+$/.test(interiorDuration) || !Number.isSafeInteger(Number(interiorDuration)) || Number(interiorDuration) < 1) {
+    return outcome('waiting', 'أدخلي Duration بالأشهر', '');
+  }
+  if (!period || iqama < interiorStart || iqama >= interiorEnd || isoDate(iqama) >= today || isoDate(interiorEnd) < today) {
+    return outcome('review', 'راجعي تواريخ الرخصة والإقامة', 'تحققي أن الإقامة انتهت خلال فترة الرخصة السارية.');
+  }
+  const permitMonths = roundedMonths(period);
+  const reportedMonths = Number(interiorDuration);
+  const remainingMonths = roundedMonths(calendarDuration(iqama, interiorEnd));
+  const comparison = 'مدة الرخصة من التواريخ: ' + arabic.format(permitMonths) +
+    ' شهر. Duration: ' + arabic.format(reportedMonths) +
+    ' شهر. من انتهاء الإقامة إلى نهاية الرخصة: ' + arabic.format(remainingMonths) + ' شهر. ';
+  if (permitMonths === reportedMonths) {
+    return outcome('review', 'مدة الرخصة تطابق Duration', comparison.trim());
+  }
+  if (remainingMonths < 3 || remainingMonths % 3 !== 0 || remainingMonths !== permitMonths - reportedMonths) {
+    return outcome('review', 'راجعي الفترة المتبقية', comparison.trim());
+  }
+  return sheetOutcome(remainingMonths, 'الفترة المتبقية', comparison);
 }
 
 function renewalOutcome(unusedText, currentMonths = null) {
@@ -445,7 +474,8 @@ function checkValidateEntry(gap, order, status) {
 }
 
 function getOutcome({ entryCheck, validate, debt, debtMonths, match, sameValidDate, interiorResult,
-  interiorStart, interiorEnd, iqama, linked, period, previousStart, samePermitStart, unusedText, unusedPending }) {
+  interiorStart, interiorEnd, iqama, linked, period, previousStart, samePermitStart, unusedText, unusedPending,
+  interiorDuration, today }) {
   if (sameValidDate) {
     const date = dateLabel.format(sameValidDate);
     return outcome('closed', 'ما تنضاف للشيت', 'تاريخ الانتهاء متطابق.',
@@ -462,6 +492,9 @@ function getOutcome({ entryCheck, validate, debt, debtMonths, match, sameValidDa
     return outcome('review', 'شيّكي رقم الحدود', 'ما ظهرت بيانات في كويري الداخلية. ممكن تكون الرخصة مربوطة برقم الحدود.');
   }
   if (!interiorResult) return outcome('waiting', 'شيّكي كويري الداخلية', '');
+  if (validate === 'active-expired-iqama') {
+    return activeExpiredIqamaOutcome({ iqama, interiorStart, interiorEnd, period, interiorDuration, today });
+  }
   if (validate === 'active' || samePermitStart) {
     if (validate === 'active' && (!period || !roundedMonths(period))) {
       return outcome('waiting', 'أكملي تواريخ الرخصة الجديدة', '');
@@ -492,6 +525,8 @@ function render() {
   const permit = dateValue('permit-end');
   const iqama = dateValue('iqama-end');
   const validate = value('validate');
+  const activeExpiredIqama = validate === 'active-expired-iqama';
+  const interiorDuration = normalizeText(value('interior-duration'));
   const debt = value('debt-result');
   const debtInput = normalizeText(value('debt-months'));
   const debtMonths = /^\d+$/.test(debtInput) && Number.isSafeInteger(Number(debtInput))
@@ -501,7 +536,7 @@ function render() {
   const previousStart = dateValue('previous-start');
   const samePermitStart = validate === 'options' && previousStart && interiorStart && +previousStart === +interiorStart;
   const enteredInteriorEnd = dateValue('interior-end');
-  const interiorEnd = value('interior-end').trim() ? enteredInteriorEnd : permit;
+  const interiorEnd = activeExpiredIqama || value('interior-end').trim() ? enteredInteriorEnd : permit;
   const match = value('match');
   const unusedStart = dateValue('unused-start');
   const unusedEnd = dateValue('unused-end');
@@ -534,7 +569,8 @@ function render() {
       manual ? manualStatus : permitStatus
     );
   const showValidate = !sameValidDate && !entryCheck;
-  const showInterior = showValidate && (validate === 'active' || validate === 'unused' || (validate === 'options' && debt === 'no'));
+  const showInterior = showValidate && (activeExpiredIqama || validate === 'active' ||
+    validate === 'unused' || (validate === 'options' && debt === 'no'));
   const showDebt = showValidate && validate === 'options';
   const showInteriorDates = showInterior && interiorResult === 'found';
   const linked = iqama && interiorStart && +iqama !== +interiorStart;
@@ -547,10 +583,12 @@ function render() {
   show('interior', showInterior);
   show('interior-dates', showInteriorDates);
   show('previous-start-field', showInteriorDates && validate === 'options');
-  show('match-field', validate !== 'active' && !samePermitStart);
+  show('match-field', validate !== 'active' && !activeExpiredIqama && !samePermitStart);
+  show('interior-duration-field', showInteriorDates && activeExpiredIqama);
+  setText('interior-end-label', 'نهاية الرخصة (WorkPermitEndDateG)' + (activeExpiredIqama ? '' : ' · اختياري'));
   show('renewal-fields', showInteriorDates && (validate === 'active' || samePermitStart || (validate === 'unused' && match === 'no')));
   setText('unused-label', validate === 'active' ? 'مدة الرخصة السابقة بالأشهر' : 'الأشهر غير المستخدمة');
-  setText('link-note', showInteriorDates && validate !== 'active' && !samePermitStart && iqama && interiorStart
+  setText('link-note', showInteriorDates && validate !== 'active' && !activeExpiredIqama && !samePermitStart && iqama && interiorStart
     ? (linked ? 'الرخصة مرسلة للداخلية وما تحتاج ربط.' : 'تاريخ انتهاء الإقامة يطابق بداية الرخصة. راجعي حالة الربط.')
     : '');
 
@@ -576,13 +614,15 @@ function render() {
   setText('duration-note', !showInteriorDates || samePermitStart ? '' : period
     ? 'المدة بين التاريخين ' + formatDuration(period) + '.' +
       (validate === 'active' ? ' المدة للحساب: ' + arabic.format(roundedMonths(period)) + ' شهر.' : ' قارنيها مع Duration في الرسبونس.')
-    : interiorStart && interiorEnd ? 'نهاية الرخصة قبل بدايتها.' : 'إذا تركتِ النهاية فاضية، تُستخدم نهاية الرخصة من كويري Work Permit.');
+    : interiorStart && interiorEnd ? 'نهاية الرخصة قبل بدايتها.'
+    : activeExpiredIqama ? '' : 'إذا تركتِ النهاية فاضية، تُستخدم نهاية الرخصة من كويري Work Permit.');
   setText('unused-duration', unusedPeriod ? formatDuration(unusedPeriod) +
     (unusedPeriod.days ? ' المدة للحساب: ' + arabic.format(roundedMonths(unusedPeriod)) + ' شهر.' : '') :
     unusedStart && unusedEnd ? 'نهاية الفترة قبل بدايتها.' : '');
 
   const result = getOutcome({ entryCheck, validate, debt, debtMonths, match, sameValidDate, interiorResult,
-    interiorStart, interiorEnd, iqama, linked, period, previousStart, samePermitStart, unusedText, unusedPending });
+    interiorStart, interiorEnd, iqama, linked, period, previousStart, samePermitStart, unusedText, unusedPending,
+    interiorDuration, today });
   byId('result').dataset.state = result.state;
   setText('decision', result.title);
   setText('assessment', result.explanation);
