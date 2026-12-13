@@ -413,27 +413,24 @@ function sheetOutcome(months, label = 'مدة المديونية', comparison = 
   return outcome('ready', 'أضيفي التذكرة للشيت', explanation, message + manualRenewal);
 }
 
-function activeExpiredIqamaOutcome({ iqama, interiorStart, interiorEnd, period, interiorDuration, today }) {
-  if (!iqama || !interiorStart || !interiorEnd) {
-    return outcome('waiting', 'أكملي تواريخ الرخصة والإقامة', 'أدخلي بداية ونهاية الرخصة من كويري الداخلية وتاريخ انتهاء الإقامة.');
+function activeExpiredIqamaOutcome({ iqama, permit, interiorStart, interiorEnd, period, interiorDuration, today }) {
+  if (!iqama || !permit || !interiorStart || !interiorEnd) {
+    return outcome('waiting', 'أكملي تواريخ الرخصة والإقامة',
+      'أدخلي انتهاء الإقامة وأحدث نهاية للرخصة، وبداية ونهاية الرخصة من كويري الداخلية.');
   }
   if (!/^\d+$/.test(interiorDuration) || !Number.isSafeInteger(Number(interiorDuration)) || Number(interiorDuration) < 1) {
     return outcome('waiting', 'أدخلي Duration بالأشهر', '');
   }
-  if (!period || iqama < interiorStart || iqama >= interiorEnd || isoDate(iqama) >= today || isoDate(interiorEnd) < today) {
-    return outcome('review', 'راجعي تواريخ الرخصة والإقامة', 'تحققي أن الإقامة انتهت خلال فترة الرخصة السارية.');
+  if (!period || iqama >= permit || isoDate(iqama) >= today || isoDate(permit) < today) {
+    return outcome('review', 'راجعي تواريخ الرخصة والإقامة',
+      'تحققي من انتهاء الإقامة ومن سريان أحدث رخصة وانتهائها بعد الإقامة.');
   }
-  const permitMonths = roundedMonths(period);
-  const reportedMonths = Number(interiorDuration);
-  const remainingMonths = roundedMonths(calendarDuration(iqama, interiorEnd));
-  const comparison = 'مدة الرخصة من التواريخ: ' + arabic.format(permitMonths) +
-    ' شهر. Duration: ' + arabic.format(reportedMonths) +
-    ' شهر. من انتهاء الإقامة إلى نهاية الرخصة: ' + arabic.format(remainingMonths) + ' شهر. ';
-  if (permitMonths === reportedMonths) {
-    return outcome('review', 'مدة الرخصة تطابق Duration', comparison.trim());
-  }
-  if (remainingMonths < 3 || remainingMonths % 3 !== 0 || remainingMonths !== permitMonths - reportedMonths) {
-    return outcome('review', 'تحققي من الفترة المرسلة للداخلية', comparison + 'راجعي التواريخ وDuration في طلب ورد الداخلية قبل الإضافة للشيت أو إرسال رد الانتظار.');
+  const gap = calendarDuration(iqama, permit);
+  const remainingMonths = roundedMonths(gap);
+  const comparison = 'من انتهاء الإقامة إلى انتهاء أحدث رخصة: ' + formatDuration(gap) + '. ';
+  if (remainingMonths < 3 || remainingMonths % 3 !== 0) {
+    return outcome('review', 'تحققي من الفترة المرسلة للداخلية',
+      comparison + 'راجعي الفترة قبل الإضافة للشيت أو إرسال رد الانتظار.');
   }
   return sheetOutcome(remainingMonths, 'الفترة المتبقية', comparison);
 }
@@ -497,7 +494,7 @@ function checkValidateEntry(gap, order, status) {
 }
 
 function getOutcome({ entryCheck, validate, debt, debtMonths, addPrevious, sameValidDate, interiorResult,
-  interiorStart, interiorEnd, iqama, linked, period, previousStartEntered, previousStart, samePermitStart, unusedText, unusedPending,
+  interiorStart, interiorEnd, iqama, permit, linked, period, previousStartEntered, previousStart, samePermitStart, unusedText, unusedPending,
   interiorDuration, today }) {
   if (sameValidDate) {
     const date = dateLabel.format(sameValidDate);
@@ -525,7 +522,7 @@ function getOutcome({ entryCheck, validate, debt, debtMonths, addPrevious, sameV
   if (interiorDuration && (!period || !/^\d+$/.test(interiorDuration) ||
       !Number.isSafeInteger(Number(interiorDuration)) || Number(interiorDuration) < 1 ||
       roundedMonths(period) !== Number(interiorDuration))) {
-    return activeExpiredIqamaOutcome({ iqama, interiorStart, interiorEnd, period, interiorDuration, today });
+    return activeExpiredIqamaOutcome({ iqama, permit, interiorStart, interiorEnd, period, interiorDuration, today });
   }
   if (validate === 'options') {
     if (previousStartEntered && (!previousStart || !interiorStart)) {
@@ -644,7 +641,7 @@ function render() {
     unusedStart && unusedEnd ? 'نهاية الفترة قبل بدايتها.' : '');
 
   const result = getOutcome({ entryCheck, validate, debt, debtMonths, addPrevious, sameValidDate, interiorResult,
-    interiorStart, interiorEnd, iqama, linked, period, previousStartEntered, previousStart, samePermitStart, unusedText, unusedPending,
+    interiorStart, interiorEnd, iqama, permit, linked, period, previousStartEntered, previousStart, samePermitStart, unusedText, unusedPending,
     interiorDuration, today });
   byId('result').dataset.state = result.state;
   setText('decision', result.title);
