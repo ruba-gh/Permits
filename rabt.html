@@ -146,7 +146,6 @@
               <input id="interior-duration" inputmode="numeric" placeholder="مثال: ٩">
             </label>
           </div>
-          <p class="notice" id="duration-note" aria-live="polite"></p>
           <div class="sub" id="renewal-fields" hidden>
             <label id="add-previous-field" hidden>
               <input type="checkbox" id="add-previous"> جمع مدة الرخصة السابقة مع الرخصة الجديدة
@@ -170,6 +169,7 @@
         <div aria-live="polite" aria-atomic="true">
           <h3 class="decision" id="decision"></h3>
           <p id="assessment"></p>
+          <p class="notice" id="duration-note"></p>
         </div>
         <div id="message-section" class="sub" hidden>
           <label for="message">الرد</label>
@@ -433,12 +433,12 @@ function activeExpiredIqamaOutcome({ iqama, interiorStart, interiorEnd, period, 
     return outcome('review', 'مدة الرخصة تطابق Duration', comparison.trim());
   }
   if (remainingMonths < 3 || remainingMonths % 3 !== 0 || remainingMonths !== permitMonths - reportedMonths) {
-    return outcome('review', 'راجعي الفترة المتبقية', comparison.trim());
+    return outcome('review', 'تحققي من الفترة المرسلة للداخلية', comparison + 'راجعي التواريخ وDuration في طلب ورد الداخلية قبل الإضافة للشيت أو إرسال رد الانتظار.');
   }
   return sheetOutcome(remainingMonths, 'الفترة المتبقية', comparison);
 }
 
-function elapsedUnusedOutcome(iqama, today) {
+function elapsedUnusedOutcome(iqama, today, interiorDuration) {
   if (!iqama) return outcome('waiting', 'أدخلي تاريخ انتهاء الإقامة', '');
   const todayDate = new Date(today + 'T00:00:00Z');
   if (iqama >= todayDate) {
@@ -453,7 +453,12 @@ function elapsedUnusedOutcome(iqama, today) {
   const elapsed = calendarDuration(iqama, todayDate);
   const months = roundedMonths(elapsed);
   const explanation = 'من انتهاء الإقامة إلى اليوم: ' + formatDuration(elapsed) + '. ';
-  if (!months) return outcome('review', 'المدة أقل من شهر بعد التقريب', explanation.trim());
+  if (!months) {
+    const nextStep = interiorDuration
+      ? 'راجعي الفترة المرسلة في طلب ورد الداخلية. رد الانتظار يُرسل بعد إضافة فترة للشيت.'
+      : 'أدخلي Duration من كويري الداخلية وقارنيه بمدة الرخصة. رد الانتظار يُرسل بعد إضافة فترة للشيت.';
+    return outcome('review', 'ما فيه مدة للشيت من تاريخ انتهاء الإقامة إلى اليوم', explanation + nextStep);
+  }
   return sheetOutcome(months, 'مدة الرخصة غير المستخدمة', explanation);
 }
 
@@ -471,7 +476,12 @@ function renewalOutcome(unusedText, currentMonths = null) {
     return outcome('review', 'راجعي مجموع الأشهر', details);
   }
   const unit = renew <= 10 ? ' أشهر' : ' شهرًا';
-  return outcome('ready', 'تجديد الإقامة لمدة ' + arabic.format(renew) + unit, details);
+  const message = 'لتجديد الإقامة، يرجى اختيار خيار (' + renew + unit +
+    ') عند تجديد الإقامة في منصة أبشر/مقيم. ' +
+    (renew > 12
+      ? 'وفي حال عدم توفر الخيار، يمكن تجديد الإقامة يدويًا من الجوازات.'
+      : 'في حال وجود مشكلة، يرجى تزويدنا بصورة عن الملاحظة الظاهرة لكم.');
+  return outcome('ready', 'أرسلي رد اختيار مدة التجديد', details, message);
 }
 
 function checkValidateEntry(gap, order, status) {
@@ -512,16 +522,16 @@ function getOutcome({ entryCheck, validate, debt, debtMonths, addPrevious, sameV
     if (unusedPending) return outcome('waiting', 'أكملي تواريخ الفترة', '');
     return renewalOutcome(unusedText, addPrevious ? roundedMonths(period) : null);
   }
-  if (validate === 'options') {
-    if (previousStartEntered && (!previousStart || !interiorStart)) {
-      return outcome('waiting', 'تحققي من تاريخ بداية الرخصتين', '');
-    }
-    return elapsedUnusedOutcome(iqama, today);
-  }
   if (interiorDuration && (!period || !/^\d+$/.test(interiorDuration) ||
       !Number.isSafeInteger(Number(interiorDuration)) || Number(interiorDuration) < 1 ||
       roundedMonths(period) !== Number(interiorDuration))) {
     return activeExpiredIqamaOutcome({ iqama, interiorStart, interiorEnd, period, interiorDuration, today });
+  }
+  if (validate === 'options') {
+    if (previousStartEntered && (!previousStart || !interiorStart)) {
+      return outcome('waiting', 'تحققي من تاريخ بداية الرخصتين', '');
+    }
+    return elapsedUnusedOutcome(iqama, today, interiorDuration);
   }
   if (unusedPending) return outcome('waiting', 'أكملي تواريخ الفترة غير المستخدمة', '');
   if (unusedText) return renewalOutcome(unusedText);
@@ -553,7 +563,7 @@ function render() {
   const previousStartEntered = Boolean(value('previous-start').trim());
   const samePermitStart = validate === 'options' && previousStart && interiorStart && +previousStart === +interiorStart;
   const enteredInteriorEnd = dateValue('interior-end');
-  const needsInteriorEnd = active && Boolean(interiorDuration) && !addPrevious;
+  const needsInteriorEnd = Boolean(interiorDuration) && !addPrevious && !samePermitStart;
   const interiorEnd = needsInteriorEnd || value('interior-end').trim() ? enteredInteriorEnd : permit;
   const unusedStart = dateValue('unused-start');
   const unusedEnd = dateValue('unused-end');
@@ -599,7 +609,7 @@ function render() {
   show('interior', showInterior);
   show('interior-dates', showInteriorDates);
   show('previous-start-field', showInteriorDates && validate === 'options');
-  show('interior-duration-field', showInteriorDates && active);
+  show('interior-duration-field', showInteriorDates && !samePermitStart && !addPrevious);
   setText('interior-end-label', 'نهاية الرخصة (WorkPermitEndDateG)' + (needsInteriorEnd ? '' : ' · اختياري'));
   show('renewal-fields', showInteriorDates && (active || samePermitStart));
   show('add-previous-field', showInteriorDates && active);
@@ -624,8 +634,8 @@ function render() {
     debt === 'yes' && knownDebtMonths ? 'مبلغ المديونية حسب المدة ' + arabic.format(debtMonths / 3 * 25) + ' ريال.' : '';
   byId('debt-months').setAttribute('aria-invalid', String(Boolean(debtInput && !debtMonths)));
   setText('debt-note', debtNote);
-  setText('duration-note', !showInteriorDates || validate === 'options' ? '' : period
-    ? 'المدة بين التاريخين ' + formatDuration(period) + '.' +
+  setText('duration-note', !showInteriorDates ? '' : period
+    ? 'مدة الرخصة من البداية إلى النهاية: ' + formatDuration(period) + '.' +
       ' المدة للحساب: ' + arabic.format(roundedMonths(period)) + ' شهر.'
     : interiorStart && interiorEnd ? 'نهاية الرخصة قبل بدايتها.'
     : needsInteriorEnd ? '' : 'إذا تركتِ النهاية فاضية، تُستخدم نهاية الرخصة من كويري Work Permit.');
