@@ -530,6 +530,14 @@ function getOutcome({ entryCheck, validate, debt, debtMonths, addPrevious, sameV
     }
     return elapsedUnusedOutcome(iqama, today, interiorDuration);
   }
+  // Matching Interior duration takes precedence over stale unused-period inputs.
+  if (validate === 'active' && !linked && iqama && interiorStart && +iqama === +interiorStart &&
+      permit && interiorEnd && +permit === +interiorEnd && period &&
+      /^\d+$/.test(interiorDuration) && roundedMonths(period) === Number(interiorDuration)) {
+    const months = roundedMonths(period);
+    const result = renewalOutcome(String(months));
+    return { ...result, explanation: 'مدة الرخصة تطابق Duration من كويري الداخلية: ' + arabic.format(months) + ' شهر.' };
+  }
   if (unusedPending) return outcome('waiting', 'أكملي تواريخ الفترة غير المستخدمة', '');
   if (unusedText) return renewalOutcome(unusedText);
   if (!iqama || !interiorStart) return outcome('waiting', 'أكملي تاريخ انتهاء الإقامة وبداية الرخصة', '');
