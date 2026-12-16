@@ -139,6 +139,7 @@
             </select>
           </label>
           <div class="fields sub" id="interior-dates" hidden>
+<label class="wide">لصق رد كويري الداخلية (JSON)<textarea id="interior-json" dir="ltr" spellcheck="false" placeholder="الصقي الرد هنا"></textarea><span id="json-status" class="date-status" aria-live="polite"></span></label>
             <div><label for="interior-start">بداية الرخصة (WorkPermitStartDateG)</label><input class="date-input" type="text" id="interior-start" dir="auto" placeholder="التاريخ" spellcheck="false" aria-describedby="interior-start-status"><div id="interior-start-status" class="date-status" aria-live="polite"></div><div id="interior-start-options" class="date-options" hidden></div></div>
             <div><label for="interior-end" id="interior-end-label">نهاية الرخصة (WorkPermitEndDateG) · اختياري</label><input class="date-input" type="text" id="interior-end" dir="auto" placeholder="تاريخ النهاية من رد الداخلية" spellcheck="false" aria-describedby="interior-end-status duration-note"><div id="interior-end-status" class="date-status" aria-live="polite"></div><div id="interior-end-options" class="date-options" hidden></div></div>
             <div id="previous-start-field" hidden><label for="previous-start">بداية الرخصة السابقة (WorkPermitStartDateG) · اختياري</label><input class="date-input" type="text" id="previous-start" dir="auto" placeholder="التاريخ" spellcheck="false" aria-describedby="previous-start-status"><div id="previous-start-status" class="date-status" aria-live="polite"></div><div id="previous-start-options" class="date-options" hidden></div></div>
@@ -426,7 +427,7 @@ function activeExpiredIqamaOutcome({ iqama, permit, interiorStart, interiorEnd, 
       'تحققي من انتهاء الإقامة ومن سريان أحدث رخصة وانتهائها بعد الإقامة.');
   }
   const gap = calendarDuration(iqama, permit);
-  const remainingMonths = roundedMonths(gap);
+  const remainingMonths = Math.ceil((gap.months + (gap.days ? 1 : 0)) / 3) * 3;
   const comparison = 'من انتهاء الإقامة إلى انتهاء أحدث رخصة: ' + formatDuration(gap) + '. ';
   if (remainingMonths < 3 || remainingMonths % 3 !== 0) {
     return outcome('review', 'تحققي من الفترة المرسلة للداخلية',
@@ -487,7 +488,7 @@ function checkValidateEntry(gap, order, status) {
     return outcome('waiting', 'أكملي بيانات الرخصة والإقامة', '');
   }
   const months = roundedMonths(gap);
-  if (order !== 'permit' || months < 3 || months % 3 !== 0) {
+  if (order !== 'permit') {
     return outcome('review', 'راجعي فرق الانتهاء', 'يلزم أن تنتهي الإقامة قبل الرخصة بفارق يقارب ٣ أو ٦ أو ٩ أشهر، أو مضاعفاتها.');
   }
   return null;
@@ -496,8 +497,13 @@ function checkValidateEntry(gap, order, status) {
 function getOutcome({ entryCheck, validate, debt, debtMonths, addPrevious, sameValidDate, interiorResult,
   interiorStart, interiorEnd, iqama, permit, linked, period, previousStartEntered, previousStart, samePermitStart, unusedText, unusedPending,
   interiorDuration, today }) {
+  if (permit && iqama && permit >= iqama && isoDate(permit) >= today && isoDate(iqama) >= today && calendarDuration(iqama, permit).months < 3) {
+    const fmt = d => isoDate(d).split('-').reverse().join('-');
+    return outcome('closed', 'ما تنضاف للشيت', 'الفرق أقل من ٣ أشهر.',
+      'تم استخدام الرخصة في تجديد الاقامة. اخر تجديد لرخصة العمل كان حتى تاريخ ' + fmt(permit) + ' والاقامة سارية حتى تاريخ ' + fmt(iqama) + ' (الرخصة والاقامة سارية لنفس التاريخ) لا يوجد مشكلة تقنية');
+  }
   if (sameValidDate) {
-    const date = dateLabel.format(sameValidDate);
+    const date = isoDate(sameValidDate).split('-').reverse().join('-');
     return outcome('closed', 'ما تنضاف للشيت', 'تاريخ الانتهاء متطابق.',
       'آخر تجديد لرخصة العمل كان حتى تاريخ ' + date + '، والإقامة سارية حتى تاريخ ' +
       date + ' (الرخصة والإقامة ساريتان لنفس التاريخ). لا توجد مشكلة تقنية.');
@@ -512,6 +518,9 @@ function getOutcome({ entryCheck, validate, debt, debtMonths, addPrevious, sameV
     return outcome('review', 'شيّكي رقم الحدود', 'ما ظهرت بيانات في كويري الداخلية. ممكن تكون الرخصة مربوطة برقم الحدود.');
   }
   if (!interiorResult) return outcome('waiting', 'شيّكي كويري الداخلية', '');
+  if (validate === 'active' && iqama && permit && isoDate(iqama) < today && isoDate(permit) >= today && permit > iqama && calendarDuration(iqama, permit).months >= 3 && !addPrevious && !samePermitStart) {
+    return activeExpiredIqamaOutcome({ iqama, permit, interiorStart, interiorEnd, period, interiorDuration, today });
+  }
   if (addPrevious || samePermitStart) {
     if (addPrevious && (!period || !roundedMonths(period))) {
       return outcome('waiting', 'أكملي تواريخ الرخصة الجديدة', '');
@@ -600,7 +609,8 @@ function render() {
       manual ? manualOrder : dateOrder,
       manual ? manualStatus : permitStatus
     );
-  const showValidate = !sameValidDate && !entryCheck;
+  const shortGap = !manual && permit && iqama && permit >= iqama && isoDate(iqama) >= today && dateGap.months < 3;
+  const showValidate = !sameValidDate && !shortGap && !entryCheck;
   const showInterior = showValidate && (active || (validate === 'options' && debt === 'no'));
   const showDebt = showValidate && validate === 'options';
   const showInteriorDates = showInterior && interiorResult === 'found';
@@ -662,11 +672,32 @@ function render() {
 }
 
 form.addEventListener('submit', (event) => event.preventDefault());
+byId('interior-json').addEventListener('input', () => {
+  const raw = value('interior-json').trim();
+  if (!raw) { setText('json-status', ''); return; }
+  try {
+    const data = JSON.parse(raw.replace(/^;\s*/, '').replace(/;\s*$/, ''));
+    const start = String(data.workPermitStartDateG || '').slice(0, 10);
+    const end = String(data.workPermitEndDateG || '').slice(0, 10);
+    const duration = Number(data.workPermitDuration);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || parseDates(start).length !== 1 || parseDates(end).length !== 1 || start > end || !Number.isSafeInteger(duration) || duration < 1) throw Error();
+    byId('interior-start').value = start;
+    byId('interior-end').value = end;
+    byId('interior-duration').value = String(duration);
+    setText('json-status', 'تم استخراج البداية والنهاية والمدة.');
+  } catch {
+    byId('interior-start').value = '';
+    byId('interior-end').value = '';
+    byId('interior-duration').value = '';
+    setText('json-status', 'تعذر قراءة الرد؛ تحققي من JSON والحقول الثلاثة.');
+  }
+});
 form.addEventListener('input', render);
 form.addEventListener('reset', () => {
   requestAnimationFrame(() => {
     byId('unused-calculator').open = false;
     setText('copy-status', '');
+    setText('json-status', '');
     render();
     byId('permit-end').focus();
   });
