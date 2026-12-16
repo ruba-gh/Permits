@@ -497,7 +497,7 @@ function checkValidateEntry(gap, order, status) {
 function getOutcome({ entryCheck, validate, debt, debtMonths, addPrevious, sameValidDate, interiorResult,
   interiorStart, interiorEnd, iqama, permit, linked, period, previousStartEntered, previousStart, samePermitStart, unusedText, unusedPending,
   interiorDuration, today }) {
-  if (permit && iqama && permit >= iqama && isoDate(permit) >= today && isoDate(iqama) >= today && roundedMonths(calendarDuration(iqama, permit)) < 3) {
+  if (permit && iqama && isoDate(permit) >= today && isoDate(iqama) >= today && (permit >= iqama ? roundedMonths(calendarDuration(iqama, permit)) < 3 : roundedMonths(calendarDuration(permit, iqama)) === 0)) {
     const fmt = d => isoDate(d).split('-').reverse().join('-');
     return outcome('closed', 'ما تنضاف للشيت', 'الفرق أقل من ٣ أشهر.',
       'تم استخدام الرخصة في تجديد الاقامة. اخر تجديد لرخصة العمل كان حتى تاريخ ' + fmt(permit) + ' والاقامة سارية حتى تاريخ ' + fmt(iqama) + ' (الرخصة والاقامة سارية لنفس التاريخ) لا يوجد مشكلة تقنية');
@@ -609,7 +609,7 @@ function render() {
       manual ? manualOrder : dateOrder,
       manual ? manualStatus : permitStatus
     );
-  const shortGap = !manual && permit && iqama && permit >= iqama && isoDate(iqama) >= today && roundedMonths(dateGap) < 3;
+  const shortGap = !manual && permit && iqama && isoDate(permit) >= today && isoDate(iqama) >= today && (permit >= iqama ? roundedMonths(dateGap) < 3 : roundedMonths(dateGap) === 0);
   const showValidate = !sameValidDate && !shortGap && !entryCheck;
   const showInterior = showValidate && (active || (validate === 'options' && debt === 'no'));
   const showDebt = showValidate && validate === 'options';
