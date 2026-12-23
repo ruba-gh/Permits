@@ -496,7 +496,12 @@ function checkValidateEntry(gap, order, status) {
 
 function getOutcome({ entryCheck, validate, debt, debtMonths, addPrevious, sameValidDate, interiorResult,
   interiorStart, interiorEnd, iqama, permit, linked, period, previousStartEntered, previousStart, samePermitStart, unusedText, unusedPending,
-  interiorDuration, today }) {
+  interiorDuration, today, iqamaAfterPermit }) {
+  if (iqamaAfterPermit) {
+    const fmt = d => isoDate(d).split('-').reverse().join('-');
+    return outcome('closed', 'تم استخدام الرخصة في تجديد الإقامة', 'الإقامة سارية وتنتهي بعد أحدث رخصة. لا تنضاف للشيت.',
+      'تم استخدام الرخصة في تجديد الاقامة. آخر تجديد لرخصة العمل كان حتى تاريخ ' + fmt(permit) + ' والإقامة سارية حتى تاريخ ' + fmt(iqama) + '، لا يوجد مشكلة تقنية.');
+  }
   if (permit && iqama && isoDate(permit) >= today && isoDate(iqama) >= today && (permit >= iqama ? roundedMonths(calendarDuration(iqama, permit)) < 3 : roundedMonths(calendarDuration(permit, iqama)) === 0)) {
     const fmt = d => isoDate(d).split('-').reverse().join('-');
     return outcome('closed', 'ما تنضاف للشيت', 'الفرق أقل من ٣ أشهر.',
@@ -610,7 +615,8 @@ function render() {
       manual ? manualStatus : permitStatus
     );
   const shortGap = !manual && permit && iqama && isoDate(permit) >= today && isoDate(iqama) >= today && (permit >= iqama ? roundedMonths(dateGap) < 3 : roundedMonths(dateGap) === 0);
-  const showValidate = !sameValidDate && !shortGap && !entryCheck;
+  const iqamaAfterPermit = !manual && permit && iqama && iqama > permit && isoDate(permit) >= today && isoDate(iqama) >= today;
+  const showValidate = !iqamaAfterPermit && !sameValidDate && !shortGap && !entryCheck;
   const showInterior = showValidate && (active || (validate === 'options' && debt === 'no'));
   const showDebt = showValidate && validate === 'options';
   const showInteriorDates = showInterior && interiorResult === 'found';
@@ -660,7 +666,7 @@ function render() {
 
   const result = getOutcome({ entryCheck, validate, debt, debtMonths, addPrevious, sameValidDate, interiorResult,
     interiorStart, interiorEnd, iqama, permit, linked, period, previousStartEntered, previousStart, samePermitStart, unusedText, unusedPending,
-    interiorDuration, today });
+    interiorDuration, today, iqamaAfterPermit });
   byId('result').dataset.state = result.state;
   setText('decision', result.title);
   setText('assessment', result.explanation);
