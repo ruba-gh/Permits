@@ -383,13 +383,25 @@ function formatDuration({ months, days, total }) {
   return arabic.format(months) + ' شهر و' + arabic.format(days) + ' يوم (' + arabic.format(total) + ' يوم إجمالًا)';
 }
 
-function roundedMonths({ months, days }) {
-  return months + Math.round(days / 30);
+// Only exact calendar months and explicitly confirmed cases are used for decisions.
+// The internal guide does not specify a general rounding threshold.
+function confirmedPeriodMonths(gap) {
+  if (!gap) return null;
+  if (gap.days === 0) return gap.months;
+  const confirmedCases = {
+    '2:24': 3,  // Previously confirmed by user
+    '2:28': 3,  // User confirmed
+    '5:25': 6,  // Previously confirmed 6-month renewal
+    '5:27': 6,  // User confirmed
+    '5:28': 6,  // Previously confirmed 6-month sheet
+    '20:14': 21 // User confirmed
+  };
+  return confirmedCases[gap.months + ':' + gap.days] ?? null;
 }
 
-// Round calendar months first; for the linking sheet choose the nearest three-month period.
 function linkingMonths(gap) {
-  return Math.round(roundedMonths(gap) / 3) * 3;
+  const months = confirmedPeriodMonths(gap);
+  return months !== null && months >= 3 && months % 3 === 0 ? months : null;
 }
 
 function readManualGap(text) {
@@ -426,11 +438,12 @@ function linkingGapOutcome({ iqama, permit, today, warning = '' }) {
       'تحققي من سريان أحدث رخصة وانتهائها بعد الإقامة.');
   }
   const gap = calendarDuration(iqama, permit);
-  if (roundedMonths(gap) < 3) return outcome('review', 'الفرق أقل من ٣ أشهر بعد التقريب', 'لا تضيفي مدة ربط قبل التحقق.');
   const months = linkingMonths(gap);
-  const comparison = 'من انتهاء الإقامة إلى انتهاء أحدث رخصة: ' + formatDuration(gap) +
-    '. مدة الربط بعد التقريب: ' + arabic.format(months) + ' شهر. ' + warning;
-  return sheetOutcome(months, 'الفترة المتبقية', comparison);
+  const comparison = 'من انتهاء الإقامة إلى انتهاء أحدث رخصة: ' + formatDuration(gap) + '. ';
+  if (months === null) return outcome('review', 'تحققي من مدة الربط', comparison + 'لا توجد قاعدة تقريب مؤكدة لهذه الفترة. لا تضيفيها للشيت قبل التحقق.');
+  const details = comparison + 'مدة الربط المؤكدة: ' + arabic.format(months) + ' شهر. ';
+  if (warning) return outcome('review', 'تحققي من رد الداخلية', details + warning);
+  return sheetOutcome(months, 'الفترة المتبقية', details);
 }
 
 function renewalOutcome(unusedText, currentMonths = null) {
@@ -460,7 +473,6 @@ function checkValidateEntry(gap, order, status) {
   if (!gap || !status || (!order && (gap.months || gap.days))) {
     return outcome('waiting', 'أكملي بيانات الرخصة والإقامة', '');
   }
-  const months = roundedMonths(gap);
   if (order !== 'permit') {
     return outcome('review', 'راجعي فرق الانتهاء', 'يلزم أن تنتهي الإقامة قبل الرخصة بفارق يقارب ٣ أو ٦ أو ٩ أشهر، أو مضاعفاتها.');
   }
@@ -477,7 +489,7 @@ function getOutcome({ entryCheck, validate, debt, debtMonths, addPrevious, sameV
   }
   if (shortGap) {
     const fmt = d => isoDate(d).split('-').reverse().join('-');
-    return outcome('closed', 'ما تنضاف للشيت', 'الفرق أقل من ٣ أشهر بعد التقريب.',
+    return outcome('closed', 'ما تنضاف للشيت', 'فرق لا يستدعي الربط حسب الحالات المؤكدة.',
       'تم استخدام الرخصة في تجديد الاقامة. اخر تجديد لرخصة العمل كان حتى تاريخ ' + fmt(permit) + ' والاقامة سارية حتى تاريخ ' + fmt(iqama) + ' (الرخصة والاقامة سارية لنفس التاريخ) لا يوجد مشكلة تقنية');
   }
   if (sameValidDate) {
@@ -507,11 +519,11 @@ function getOutcome({ entryCheck, validate, debt, debtMonths, addPrevious, sameV
     return outcome('review', 'تحققي من رد الداخلية', 'الرد ليس بيانات رخصة صالحة. لا تعتمدي قرار الربط قبل التحقق.');
   }
   if (addPrevious || samePermitStart) {
-    if (addPrevious && (!period || !roundedMonths(period))) {
+    if (addPrevious && (!period || !confirmedPeriodMonths(period))) {
       return outcome('waiting', 'أكملي تواريخ الرخصة الجديدة', '');
     }
     if (unusedPending) return outcome('waiting', 'أكملي تواريخ الفترة', '');
-    return renewalOutcome(unusedText, addPrevious ? roundedMonths(period) : null);
+    return renewalOutcome(unusedText, addPrevious ? confirmedPeriodMonths(period) : null);
   }
   const durationValid = /^\d+$/.test(interiorDuration) && Number.isSafeInteger(Number(interiorDuration)) && Number(interiorDuration) >= 1;
   if (!interiorStart || !interiorEnd || !period || !durationValid) {
@@ -521,14 +533,18 @@ function getOutcome({ entryCheck, validate, debt, debtMonths, addPrevious, sameV
     if (previousStartEntered && !previousStart) return outcome('waiting', 'تحققي من تاريخ بداية الرخصتين', '');
     return linkingGapOutcome({ iqama, permit, today });
   }
-  if (roundedMonths(period) !== Number(interiorDuration)) {
+  const confirmedPermitMonths = confirmedPeriodMonths(period);
+  if (confirmedPermitMonths === null) {
+    return outcome('review', 'تحققي من مدة الرخصة', 'مدة الرخصة من البداية إلى النهاية: ' + formatDuration(period) + '. لا توجد قاعدة تقريب مؤكدة لمقارنة Duration بهذه الفترة.');
+  }
+  if (confirmedPermitMonths !== Number(interiorDuration)) {
     return linkingGapOutcome({ iqama, permit, today });
   }
   // Matching Interior duration takes precedence over stale unused-period inputs.
   if (validate === 'active' && !linked && iqama && interiorStart && +iqama === +interiorStart &&
       permit && interiorEnd && +permit === +interiorEnd && period &&
-      /^\d+$/.test(interiorDuration) && roundedMonths(period) === Number(interiorDuration)) {
-    const months = roundedMonths(period);
+      /^\d+$/.test(interiorDuration) && confirmedPermitMonths === Number(interiorDuration)) {
+    const months = confirmedPermitMonths;
     const result = renewalOutcome(String(months));
     return { ...result, explanation: 'مدة الرخصة تطابق Duration من كويري الداخلية: ' + arabic.format(months) + ' شهر.' };
   }
@@ -569,8 +585,8 @@ function render() {
   const unusedEnd = dateValue('unused-end');
   const unusedPeriod = unusedStart && unusedEnd && unusedEnd >= unusedStart ? calendarDuration(unusedStart, unusedEnd) : null;
   const manualUnused = normalizeText(value('unused-months'));
-  const unusedText = manualUnused || (unusedPeriod ? String(roundedMonths(unusedPeriod)) : '');
-  const unusedPending = !manualUnused && !unusedPeriod &&
+  const unusedText = manualUnused || (unusedPeriod && confirmedPeriodMonths(unusedPeriod) !== null ? String(confirmedPeriodMonths(unusedPeriod)) : '');
+  const unusedPending = !manualUnused && (!unusedPeriod || confirmedPeriodMonths(unusedPeriod) === null) &&
     Boolean(value('unused-start').trim() || value('unused-end').trim());
   const period = interiorStart && interiorEnd && interiorEnd >= interiorStart
     ? calendarDuration(interiorStart, interiorEnd) : null;
@@ -596,7 +612,9 @@ function render() {
       manual ? manualStatus : permitStatus
     );
   const shortGap = !manual && permit && iqama && isoDate(permit) >= today &&
-    (permit >= iqama ? roundedMonths(dateGap) < 3 : isoDate(iqama) >= today && roundedMonths(dateGap) === 0);
+    (permit >= iqama
+      ? ((dateGap.days === 0 && dateGap.months < 3) || (dateGap.months === 1 && dateGap.days === 20))
+      : false);
   const iqamaAfterPermit = !manual && permit && iqama && iqama > permit && isoDate(permit) >= today && isoDate(iqama) >= today;
   const showValidate = !iqamaAfterPermit && !sameValidDate && !shortGap && !entryCheck;
   const showInterior = showValidate && (active || (validate === 'options' && debt === 'no'));
@@ -622,16 +640,18 @@ function render() {
   if (!manual && permit && iqama) {
     const order = permit > iqama ? 'الرخصة تنتهي بعد الإقامة. ' : permit < iqama ? 'الإقامة تنتهي بعد الرخصة. ' : '';
     dateNote = order + 'الفرق ' + formatDuration(dateGap) + '.';
-    if (permit > iqama && roundedMonths(dateGap) >= 3) {
+    if (permit > iqama && linkingMonths(dateGap) !== null) {
       dateNote += ' مدة الربط عند الحاجة: ' + arabic.format(linkingMonths(dateGap)) + ' شهر.';
-    } else if (dateGap.days) dateNote += ' المدة للحساب: ' + arabic.format(roundedMonths(dateGap)) + ' شهر.';
+    } else if (permit > iqama && !shortGap && confirmedPeriodMonths(dateGap) === null) {
+      dateNote += ' مدة الربط تحتاج تحققًا؛ لا توجد قاعدة تقريب مؤكدة.';
+    }
   }
   const gapInvalid = manual && Boolean(gapInput) && !gap;
   byId('manual-gap').setAttribute('aria-invalid', String(gapInvalid));
   setText('manual-gap-status', gapInvalid ? 'الأشهر والأيام · ٣ شهور و٢٠ يوم.' : '');
   if (manual && gap && manualOrder && !manualSameDate) {
     dateNote = manualOrder === 'permit' ? 'الرخصة تنتهي بعد الإقامة.' : 'الإقامة تنتهي بعد الرخصة.';
-    if (gap.days) dateNote += ' المدة للحساب: ' + arabic.format(roundedMonths(gap)) + ' شهر.';
+    if (confirmedPeriodMonths(gap) !== null) dateNote += ' المدة المؤكدة: ' + arabic.format(confirmedPeriodMonths(gap)) + ' شهر.';
   }
   setText('date-note', dateNote.trim());
   const knownDebtMonths = [3, 6, 9, 12].includes(debtMonths);
@@ -641,12 +661,12 @@ function render() {
   setText('debt-note', debtNote);
   setText('duration-note', !showInteriorDates ? '' : period
     ? 'مدة الرخصة من البداية إلى النهاية: ' + formatDuration(period) + '.' +
-      ' مدة الرخصة بالتقريب: ' + arabic.format(roundedMonths(period)) + ' شهر.' +
+      (confirmedPeriodMonths(period) !== null ? ' مدة الرخصة المؤكدة: ' + arabic.format(confirmedPeriodMonths(period)) + ' شهر.' : '') +
       (interiorDuration ? ' Duration الداخلية: ' + arabic.format(Number(interiorDuration)) + ' شهر.' : '')
     : interiorStart && interiorEnd ? 'نهاية الرخصة قبل بدايتها.'
     : needsInteriorEnd ? '' : 'إذا تركتِ النهاية فاضية، تُستخدم نهاية الرخصة من كويري Work Permit.');
   setText('unused-duration', unusedPeriod ? formatDuration(unusedPeriod) +
-    (unusedPeriod.days ? ' المدة للحساب: ' + arabic.format(roundedMonths(unusedPeriod)) + ' شهر.' : '') :
+    (confirmedPeriodMonths(unusedPeriod) !== null ? ' المدة المؤكدة: ' + arabic.format(confirmedPeriodMonths(unusedPeriod)) + ' شهر.' : ' مدة التجديد تحتاج تحققًا.') :
     unusedStart && unusedEnd ? 'نهاية الفترة قبل بدايتها.' : '');
 
   const result = getOutcome({ entryCheck, validate, debt, debtMonths, addPrevious, sameValidDate, interiorResult,
