@@ -399,13 +399,10 @@ function confirmedPeriodMonths(gap) {
   return confirmedCases[gap.months + ':' + gap.days] ?? null;
 }
 
-// Short gaps already confirmed not to require linking. This is not a rounding rule.
+// A gap no longer than the previously accepted two calendar months does not require linking.
+// Keep larger gaps subject to the confirmed-period rules, without inventing a rounding threshold.
 function isConfirmedShortGap(gap) {
-  return Boolean(gap && (
-    (gap.days === 0 && gap.months < 3) ||
-    (gap.months === 0 && gap.days === 1) ||
-    (gap.months === 1 && gap.days === 20)
-  ));
+  return Boolean(gap && (gap.months < 2 || (gap.months === 2 && gap.days === 0)));
 }
 
 function linkingMonths(gap) {
@@ -498,9 +495,9 @@ function getOutcome({ entryCheck, validate, debt, debtMonths, addPrevious, sameV
   }
   if (shortGap) {
     const fmt = d => isoDate(d).split('-').reverse().join('-');
-    const oneDay = (permit - iqama) / dayMs === 1;
+    const differentDates = +permit !== +iqama;
     // Reuse the existing used-permit reply without claiming unequal dates are identical.
-    const message = oneDay
+    const message = differentDates
       ? 'تم استخدام الرخصة في تجديد الاقامة. آخر تجديد لرخصة العمل كان حتى تاريخ ' + fmt(permit) + ' والإقامة سارية حتى تاريخ ' + fmt(iqama) + '، لا يوجد مشكلة تقنية.'
       : 'تم استخدام الرخصة في تجديد الاقامة. اخر تجديد لرخصة العمل كان حتى تاريخ ' + fmt(permit) + ' والاقامة سارية حتى تاريخ ' + fmt(iqama) + ' (الرخصة والاقامة سارية لنفس التاريخ) لا يوجد مشكلة تقنية';
     return outcome('closed', 'ما تنضاف للشيت', 'فرق لا يستدعي الربط حسب الحالات المؤكدة.', message);
