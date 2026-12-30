@@ -399,6 +399,15 @@ function confirmedPeriodMonths(gap) {
   return confirmedCases[gap.months + ':' + gap.days] ?? null;
 }
 
+// Short gaps already confirmed not to require linking. This is not a rounding rule.
+function isConfirmedShortGap(gap) {
+  return Boolean(gap && (
+    (gap.days === 0 && gap.months < 3) ||
+    (gap.months === 0 && gap.days === 1) ||
+    (gap.months === 1 && gap.days === 20)
+  ));
+}
+
 function linkingMonths(gap) {
   const months = confirmedPeriodMonths(gap);
   return months !== null && months >= 3 && months % 3 === 0 ? months : null;
@@ -489,8 +498,12 @@ function getOutcome({ entryCheck, validate, debt, debtMonths, addPrevious, sameV
   }
   if (shortGap) {
     const fmt = d => isoDate(d).split('-').reverse().join('-');
-    return outcome('closed', 'ما تنضاف للشيت', 'فرق لا يستدعي الربط حسب الحالات المؤكدة.',
-      'تم استخدام الرخصة في تجديد الاقامة. اخر تجديد لرخصة العمل كان حتى تاريخ ' + fmt(permit) + ' والاقامة سارية حتى تاريخ ' + fmt(iqama) + ' (الرخصة والاقامة سارية لنفس التاريخ) لا يوجد مشكلة تقنية');
+    const oneDay = (permit - iqama) / dayMs === 1;
+    // Reuse the existing used-permit reply without claiming unequal dates are identical.
+    const message = oneDay
+      ? 'تم استخدام الرخصة في تجديد الاقامة. آخر تجديد لرخصة العمل كان حتى تاريخ ' + fmt(permit) + ' والإقامة سارية حتى تاريخ ' + fmt(iqama) + '، لا يوجد مشكلة تقنية.'
+      : 'تم استخدام الرخصة في تجديد الاقامة. اخر تجديد لرخصة العمل كان حتى تاريخ ' + fmt(permit) + ' والاقامة سارية حتى تاريخ ' + fmt(iqama) + ' (الرخصة والاقامة سارية لنفس التاريخ) لا يوجد مشكلة تقنية';
+    return outcome('closed', 'ما تنضاف للشيت', 'فرق لا يستدعي الربط حسب الحالات المؤكدة.', message);
   }
   if (sameValidDate) {
     const date = isoDate(sameValidDate).split('-').reverse().join('-');
@@ -604,17 +617,21 @@ function render() {
     ? (permit >= iqama ? calendarDuration(iqama, permit) : calendarDuration(permit, iqama))
     : null;
   const permitStatus = permit ? (isoDate(permit) >= today ? 'valid' : 'expired') : '';
+  const manualShortGap = manual && manualStatus === 'valid' && manualOrder === 'permit' &&
+    isConfirmedShortGap(gap) && (gap.months !== 0 || gap.days !== 0);
+  const manualGapMatches = manualShortGap && dateOrder === 'permit' && permitStatus === 'valid' &&
+    dateGap.months === gap.months && dateGap.days === gap.days;
   const entryCheck = manualSameDate && (!permit || !iqama)
     ? outcome('waiting', 'أدخلي تاريخي الانتهاء للتحقق من التطابق', '')
-    : checkValidateEntry(
-      manual ? gap : dateGap,
-      manual ? manualOrder : dateOrder,
-      manual ? manualStatus : permitStatus
-    );
-  const shortGap = !manual && permit && iqama && isoDate(permit) >= today &&
-    (permit >= iqama
-      ? ((dateGap.days === 0 && dateGap.months < 3) || (dateGap.months === 1 && dateGap.days === 20))
-      : false);
+    : manualShortGap && !manualGapMatches
+      ? outcome('waiting', 'أدخلي تاريخي الانتهاء المطابقين للمدة لإظهار الإفادة', '')
+      : checkValidateEntry(
+        manual ? gap : dateGap,
+        manual ? manualOrder : dateOrder,
+        manual ? manualStatus : permitStatus
+      );
+  const shortGap = permit && iqama && permitStatus === 'valid' &&
+    ((!manual && permit >= iqama && isConfirmedShortGap(dateGap)) || manualGapMatches);
   const iqamaAfterPermit = !manual && permit && iqama && iqama > permit && isoDate(permit) >= today && isoDate(iqama) >= today;
   const showValidate = !iqamaAfterPermit && !sameValidDate && !shortGap && !entryCheck;
   const showInterior = showValidate && (active || (validate === 'options' && debt === 'no'));
@@ -623,8 +640,8 @@ function render() {
   const linked = iqama && interiorStart && +iqama !== +interiorStart;
   show('validate-section', showValidate);
   show('manual-fields', manual);
-  show('date-fields', !manual || manualSameDate || showInterior);
-  show('iqama-field', !manual || manualSameDate || showInterior);
+  show('date-fields', !manual || manualSameDate || manualShortGap || showInterior);
+  show('iqama-field', !manual || manualSameDate || manualShortGap || showInterior);
   show('debts', showDebt);
   show('debt-months-field', showDebt && debt === 'yes');
   show('interior', showInterior);
