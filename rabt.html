@@ -402,6 +402,7 @@ function confirmedPeriodMonths(gap) {
     '5:25': 6,  // Previously confirmed 6-month renewal
     '5:27': 6,  // User confirmed
     '5:28': 6,  // Previously confirmed 6-month sheet
+    '11:19': 12, // User confirmed full duration on 2026-12-31
     '20:14': 21 // User confirmed
   };
   return confirmedCases[gap.months + ':' + gap.days] ?? null;
