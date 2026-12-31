@@ -34,6 +34,10 @@
   .mode { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; border: 0; }
   #add-previous-field { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; cursor: pointer; }
   .mode label { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 6px; background: #edf3f1; cursor: pointer; }
+  .choices { margin-bottom: 0; min-width: 0; align-items: center; }
+  .choices label:has(input:checked) { background: #dcefe7; color: #124e40; outline: 1px solid #68a895; }
+  .choices label { font-weight: 600; }
+  #approve-period { margin-top: 8px; }
   .mode input, #add-previous { width: auto; min-height: 0; margin: 0; accent-color: #1a6355; }
   .sr-only { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
   :focus-visible { outline: 3px solid #198e79; outline-offset: 2px; }
@@ -95,31 +99,30 @@
             </label>
           </div>
           <p class="notice" id="date-note" aria-live="polite"></p>
+          <label style="margin-top: 10px">مدة فرق التاريخين المعتمدة (اختياري)
+            <input id="confirmed-linking-months" inputmode="numeric" placeholder="تأكيد المدة المحسوبة، وليس Duration">
+          </label>
 
         </section>
 
         <section id="validate-section">
           <h2>نتيجة Validate</h2>
-          <label aria-label="نتيجة Validate">
-            <select id="validate">
-              <option value="">النتيجة</option>
-              <option value="options">خيارات مدد ٣ / ٦ / ٩ / ١٢</option>
-              <option value="active">الرخصة سارية أو غير مستخدمة</option>
-            </select>
-          </label>
+          <fieldset id="validate" class="mode choices">
+            <legend class="sr-only">نتيجة Validate</legend>
+            <label><input type="radio" name="validate" value="options"> خيارات مدد ٣ / ٦ / ٩ / ١٢</label>
+            <label><input type="radio" name="validate" value="active"> الرخصة سارية أو غير مستخدمة</label>
+          </fieldset>
         </section>
 
-        <section id="debts" hidden>
+        <section id="debts">
           <h2>كويري المديونيات</h2>
           <div class="fields">
-            <label>نتيجة الكويري
-              <select id="debt-result">
-                <option value="">النتيجة</option>
-                <option value="yes">عنده مديونية</option>
-                <option value="no">ما عنده مديونية</option>
-              </select>
-            </label>
-            <label id="debt-months-field" hidden>مدة المديونية
+            <fieldset id="debt-result" class="mode choices">
+              <legend class="sr-only">نتيجة كويري المديونيات</legend>
+              <label><input type="radio" name="debt-result" value="yes"> عنده مديونية</label>
+              <label><input type="radio" name="debt-result" value="no"> ما عنده مديونية</label>
+            </fieldset>
+            <label id="debt-months-field">مدة المديونية (عند وجودها)
               <input id="debt-months" inputmode="numeric" list="debt-month-options" placeholder="عدد الأشهر">
               <datalist id="debt-month-options">
                 <option value="3"><option value="6"><option value="9"><option value="12">
@@ -129,32 +132,30 @@
           <p class="notice" id="debt-note"></p>
         </section>
 
-        <section id="interior" hidden>
+        <section id="interior">
           <h2>كويري الداخلية</h2>
-          <label>نتيجة الكويري
-            <select id="interior-result">
-              <option value="">اختاري نتيجة الكويري</option>
-              <option value="found">ظهرت بيانات</option>
-              <option value="missing">ما ظهرت بيانات</option>
-            </select>
-          </label>
-          <div class="fields sub" id="interior-dates" hidden>
+          <fieldset id="interior-result" class="mode choices">
+            <legend class="sr-only">نتيجة كويري الداخلية</legend>
+            <label><input type="radio" name="interior-result" value="found"> ظهرت بيانات</label>
+            <label><input type="radio" name="interior-result" value="missing"> ما ظهرت بيانات</label>
+          </fieldset>
+          <div class="fields sub" id="interior-dates">
 <label class="wide">لصق رد كويري الداخلية (JSON)<textarea id="interior-json" dir="ltr" spellcheck="false" placeholder="الصقي الرد هنا"></textarea><span id="json-status" class="date-status" aria-live="polite"></span></label>
             <div><label for="interior-start">بداية الرخصة (WorkPermitStartDateG)</label><input class="date-input" type="text" id="interior-start" dir="auto" placeholder="التاريخ" spellcheck="false" aria-describedby="interior-start-status"><div id="interior-start-status" class="date-status" aria-live="polite"></div><div id="interior-start-options" class="date-options" hidden></div></div>
             <div><label for="interior-end" id="interior-end-label">نهاية الرخصة (WorkPermitEndDateG) · اختياري</label><input class="date-input" type="text" id="interior-end" dir="auto" placeholder="تاريخ النهاية من رد الداخلية" spellcheck="false" aria-describedby="interior-end-status duration-note"><div id="interior-end-status" class="date-status" aria-live="polite"></div><div id="interior-end-options" class="date-options" hidden></div></div>
-            <div id="previous-start-field" hidden><label for="previous-start">بداية الرخصة السابقة (WorkPermitStartDateG) · اختياري</label><input class="date-input" type="text" id="previous-start" dir="auto" placeholder="التاريخ" spellcheck="false" aria-describedby="previous-start-status"><div id="previous-start-status" class="date-status" aria-live="polite"></div><div id="previous-start-options" class="date-options" hidden></div></div>
-            <label id="interior-duration-field" hidden>Duration من كويري الداخلية (بالأشهر)
+            <div id="previous-start-field"><label for="previous-start">بداية الرخصة السابقة (WorkPermitStartDateG) · اختياري</label><input class="date-input" type="text" id="previous-start" dir="auto" placeholder="التاريخ" spellcheck="false" aria-describedby="previous-start-status"><div id="previous-start-status" class="date-status" aria-live="polite"></div><div id="previous-start-options" class="date-options" hidden></div></div>
+            <label id="interior-duration-field">Duration من كويري الداخلية (بالأشهر)
               <input id="interior-duration" inputmode="numeric" placeholder="مثال: ٩">
             </label>
           </div>
-          <div class="sub" id="renewal-fields" hidden>
-            <label id="add-previous-field" hidden>
+          <div class="sub" id="renewal-fields">
+            <label id="add-previous-field">
               <input type="checkbox" id="add-previous"> جمع مدة الرخصة السابقة مع الرخصة الجديدة
             </label>
             <label><span id="unused-label">الأشهر غير المستخدمة</span>
               <input type="text" id="unused-months" inputmode="numeric" placeholder="عدد الأشهر">
             </label>
-            <details class="sub" id="unused-calculator">
+            <details class="sub" id="unused-calculator" open>
               <summary>حساب المدة بالتواريخ</summary>
               <div class="fields sub">
                 <div><label for="unused-start">بداية الفترة</label><input class="date-input" type="text" id="unused-start" dir="auto" placeholder="التاريخ" spellcheck="false" aria-describedby="unused-start-status"><div id="unused-start-status" class="date-status" aria-live="polite"></div><div id="unused-start-options" class="date-options" hidden></div></div>
@@ -171,6 +172,7 @@
           <h3 class="decision" id="decision"></h3>
           <p id="assessment"></p>
           <p class="notice" id="duration-note"></p>
+          <button class="secondary" type="button" id="approve-period" hidden></button>
         </div>
         <div id="message-section" class="sub" hidden>
           <label for="message">الرد</label>
@@ -188,7 +190,13 @@
 'use strict';
 
 const byId = (id) => document.getElementById(id);
-const value = (id) => byId(id).value;
+const value = (id) => {
+  const e = byId(id);
+  return e.tagName === 'FIELDSET' ? (e.querySelector('input:checked')?.value || '') : e.value;
+};
+function setChoice(id, selected) {
+  byId(id).querySelectorAll('input[type=radio]').forEach(input => { input.checked = input.value === selected; });
+}
 const setText = (id, text) => {
   const element = byId(id);
   if (element.textContent !== text) element.textContent = text;
@@ -410,6 +418,22 @@ function linkingMonths(gap) {
   return months !== null && months >= 3 && months % 3 === 0 ? months : null;
 }
 
+// Numerical estimate only: the closest 3-month calendar anniversary.
+// It is not a business rule, and does not authorize the sheet or customer reply.
+function approximatePeriodMonths(start, end) {
+  if (!start || !end || end < start) return null;
+  const gap = calendarDuration(start, end);
+  const lower = Math.floor(gap.months / 3) * 3;
+  const upper = lower + 3;
+  const nearest = Math.abs(end - addMonths(start, lower)) <= Math.abs(addMonths(start, upper) - end) ? lower : upper;
+  return nearest >= 3 ? nearest : null;
+}
+function approvedInput() {
+  const raw = normalizeText(value('confirmed-linking-months'));
+  const n = Number(raw);
+  return /^\d+$/.test(raw) && Number.isSafeInteger(n) && n >= 3 && n % 3 === 0 ? n : null;
+}
+
 function readManualGap(text) {
   const raw = normalizeText(text).replace(/^شهر(?:ين|ان)(?=\s|$)/, '2 شهر');
   if (!raw) return null;
@@ -437,16 +461,23 @@ function sheetOutcome(months, label = 'مدة المديونية', comparison = 
   return outcome('ready', 'أضيفي التذكرة للشيت', explanation, message + manualRenewal);
 }
 
-function linkingGapOutcome({ iqama, permit, today, warning = '' }) {
+function linkingGapOutcome({ iqama, permit, today, warning = '', approvedMonths = null }) {
   if (!iqama || !permit) return outcome('waiting', 'أكملي تواريخ الرخصة والإقامة', '');
   if (iqama >= permit || isoDate(permit) < today) {
     return outcome('review', 'راجعي تواريخ الرخصة والإقامة',
       'تحققي من سريان أحدث رخصة وانتهائها بعد الإقامة.');
   }
   const gap = calendarDuration(iqama, permit);
-  const months = linkingMonths(gap);
+  const months = linkingMonths(gap) ?? approvedMonths;
   const comparison = 'من انتهاء الإقامة إلى انتهاء أحدث رخصة: ' + formatDuration(gap) + '. ';
-  if (months === null) return outcome('review', 'تحققي من مدة الربط', comparison + 'لا توجد قاعدة تقريب مؤكدة لهذه الفترة. لا تضيفيها للشيت قبل التحقق.');
+  if (months === null) {
+    const estimate = approximatePeriodMonths(iqama, permit);
+    if (warning) return outcome('review', 'تحققي من رد الداخلية', comparison + warning +
+      (estimate ? 'المدة التقريبية: ' + estimate + ' شهر.' : ''));
+    if (!estimate) return outcome('review', 'تحققي من مدة الربط', comparison + 'أدخلي المدة المعتمدة إن كانت تستحق الربط.');
+    return { ...outcome('review', 'مدة الربط المتوقعة: ' + estimate + ' شهر',
+      comparison + 'المدة تقديرية. اعتمديها إذا تأكدتِ منها، أو اكتبي المدة الصحيحة.'), suggestedMonths: estimate };
+  }
   const details = comparison + 'مدة الربط المؤكدة: ' + arabic.format(months) + ' شهر. ';
   if (warning) return outcome('review', 'تحققي من رد الداخلية', details + warning);
   return sheetOutcome(months, 'الفترة المتبقية', details);
@@ -487,7 +518,7 @@ function checkValidateEntry(gap, order, status) {
 
 function getOutcome({ entryCheck, validate, debt, debtMonths, addPrevious, sameValidDate, interiorResult,
   interiorStart, interiorEnd, iqama, permit, linked, period, previousStartEntered, previousStart, samePermitStart, unusedText, unusedPending,
-  interiorDuration, today, iqamaAfterPermit, shortGap, interiorPayload }) {
+  interiorDuration, today, iqamaAfterPermit, shortGap, interiorPayload, approvedMonths }) {
   if (iqamaAfterPermit) {
     const fmt = d => isoDate(d).split('-').reverse().join('-');
     return outcome('closed', 'تم استخدام الرخصة في تجديد الإقامة', 'الإقامة سارية وتنتهي بعد أحدث رخصة. لا تنضاف للشيت.',
@@ -514,10 +545,6 @@ function getOutcome({ entryCheck, validate, debt, debtMonths, addPrevious, sameV
   if (validate === 'options' && debt === 'yes') {
     return debtMonths ? sheetOutcome(debtMonths) : outcome('waiting', 'مدة المديونية مطلوبة', '');
   }
-  if (!interiorResult) return outcome('waiting', 'شيّكي كويري الداخلية', '');
-  if (interiorResult === 'missing') {
-    return outcome('review', 'شيّكي رقم الحدود', 'ما ظهرت بيانات في كويري الداخلية. ممكن تكون الرخصة مربوطة برقم الحدود.');
-  }
   if (interiorPayload === 'invalid-id') {
     if (validate === 'options' && debt === 'no') {
       return linkingGapOutcome({ iqama, permit, today,
@@ -527,6 +554,10 @@ function getOutcome({ entryCheck, validate, debt, debtMonths, addPrevious, sameV
   }
   if (interiorPayload === 'invalid' || interiorPayload === 'error') {
     return outcome('review', 'تحققي من رد الداخلية', 'الرد ليس بيانات رخصة صالحة. لا تعتمدي قرار الربط قبل التحقق.');
+  }
+  if (!interiorResult) return outcome('waiting', 'شيّكي كويري الداخلية', '');
+  if (interiorResult === 'missing') {
+    return outcome('review', 'شيّكي رقم الحدود', 'ما ظهرت بيانات في كويري الداخلية. ممكن تكون الرخصة مربوطة برقم الحدود.');
   }
   if (addPrevious || samePermitStart) {
     if (addPrevious && (!period || !confirmedPeriodMonths(period))) {
@@ -541,14 +572,25 @@ function getOutcome({ entryCheck, validate, debt, debtMonths, addPrevious, sameV
   }
   if (validate === 'options') {
     if (previousStartEntered && !previousStart) return outcome('waiting', 'تحققي من تاريخ بداية الرخصتين', '');
-    return linkingGapOutcome({ iqama, permit, today });
+    return linkingGapOutcome({ iqama, permit, today, approvedMonths });
   }
-  const confirmedPermitMonths = confirmedPeriodMonths(period);
+  const samePeriod = iqama && permit && +interiorStart === +iqama && +interiorEnd === +permit;
+  const confirmedPermitMonths = confirmedPeriodMonths(period) ?? (samePeriod ? approvedMonths : null);
   if (confirmedPermitMonths === null) {
-    return outcome('review', 'تحققي من مدة الرخصة', 'مدة الرخصة من البداية إلى النهاية: ' + formatDuration(period) + '. لا توجد قاعدة تقريب مؤكدة لمقارنة Duration بهذه الفترة.');
+    const estimate = approximatePeriodMonths(interiorStart, interiorEnd);
+    const details = 'المدة بين البداية والنهاية: ' + formatDuration(period) +
+      '. Duration الداخلية: ' + interiorDuration + ' شهر. ';
+    if (samePeriod && estimate) {
+      return { ...outcome('review', 'المدة المتوقعة: ' + estimate + ' شهر',
+        details + (estimate !== Number(interiorDuration) ? 'المدة المتوقعة تختلف عن Duration. ' : 'المدة المتوقعة توافق Duration. ') +
+        'اعتمدي المدة إذا تأكدتِ منها لإظهار الإجراء والرد.'), suggestedMonths: estimate };
+    }
+    return outcome('review', 'تحققي من مدة الرخصة', details +
+      (estimate ? 'المدة التقريبية للرخصة: ' + estimate + ' شهر. ' : '') +
+      'راجعي بداية ونهاية الرخصة ومدة الداخلية قبل اعتماد الربط.');
   }
   if (confirmedPermitMonths !== Number(interiorDuration)) {
-    return linkingGapOutcome({ iqama, permit, today });
+    return linkingGapOutcome({ iqama, permit, today, approvedMonths });
   }
   // Matching Interior duration takes precedence over stale unused-period inputs.
   if (validate === 'active' && !linked && iqama && interiorStart && +iqama === +interiorStart &&
@@ -630,24 +672,11 @@ function render() {
   const shortGap = permit && iqama && permitStatus === 'valid' &&
     ((!manual && permit >= iqama && isConfirmedShortGap(dateGap)) || manualGapMatches);
   const iqamaAfterPermit = !manual && permit && iqama && iqama > permit && isoDate(permit) >= today && isoDate(iqama) >= today;
-  const showValidate = !iqamaAfterPermit && !sameValidDate && !shortGap && !entryCheck;
-  const showInterior = showValidate && (active || (validate === 'options' && debt === 'no'));
-  const showDebt = showValidate && validate === 'options';
-  const showInteriorDates = showInterior && interiorResult === 'found';
   const linked = iqama && interiorStart && +iqama !== +interiorStart;
-  show('validate-section', showValidate);
+  const approvedMonths = approvedInput();
+  byId('confirmed-linking-months').setAttribute('aria-invalid', String(Boolean(value('confirmed-linking-months').trim()) && approvedMonths === null));
   show('manual-fields', manual);
-  show('date-fields', !manual || manualSameDate || manualShortGap || showInterior);
-  show('iqama-field', !manual || manualSameDate || manualShortGap || showInterior);
-  show('debts', showDebt);
-  show('debt-months-field', showDebt && debt === 'yes');
-  show('interior', showInterior);
-  show('interior-dates', showInteriorDates);
-  show('previous-start-field', showInteriorDates && validate === 'options');
-  show('interior-duration-field', showInteriorDates && !samePermitStart && !addPrevious);
   setText('interior-end-label', 'نهاية الرخصة (WorkPermitEndDateG)' + (needsInteriorEnd ? '' : ' · اختياري'));
-  show('renewal-fields', showInteriorDates && (active || samePermitStart));
-  show('add-previous-field', showInteriorDates && active);
   setText('unused-label', addPrevious ? 'مدة الرخصة السابقة بالأشهر' : 'الأشهر غير المستخدمة');
 
   let dateNote = '';
@@ -657,7 +686,9 @@ function render() {
     if (permit > iqama && linkingMonths(dateGap) !== null) {
       dateNote += ' مدة الربط عند الحاجة: ' + arabic.format(linkingMonths(dateGap)) + ' شهر.';
     } else if (permit > iqama && !shortGap && confirmedPeriodMonths(dateGap) === null) {
-      dateNote += ' مدة الربط تحتاج تحققًا؛ لا توجد قاعدة تقريب مؤكدة.';
+      const estimate = approximatePeriodMonths(iqama, permit);
+      if (approvedMonths !== null) dateNote += ' المدة المعتمدة يدويًا: ' + approvedMonths + ' شهر.';
+      else if (estimate !== null) dateNote += ' المدة التقريبية: ' + estimate + ' شهر (تحتاج اعتماد).';
     }
   }
   const gapInvalid = manual && Boolean(gapInput) && !gap;
@@ -673,7 +704,7 @@ function render() {
     debt === 'yes' && knownDebtMonths ? 'مبلغ المديونية حسب المدة ' + arabic.format(debtMonths / 3 * 25) + ' ريال.' : '';
   byId('debt-months').setAttribute('aria-invalid', String(Boolean(debtInput && !debtMonths)));
   setText('debt-note', debtNote);
-  setText('duration-note', !showInteriorDates ? '' : period
+  setText('duration-note', interiorResult !== 'found' ? '' : period
     ? 'مدة الرخصة من البداية إلى النهاية: ' + formatDuration(period) + '.' +
       (confirmedPeriodMonths(period) !== null ? ' مدة الرخصة المؤكدة: ' + arabic.format(confirmedPeriodMonths(period)) + ' شهر.' : '') +
       (interiorDuration ? ' Duration الداخلية: ' + arabic.format(Number(interiorDuration)) + ' شهر.' : '')
@@ -685,7 +716,11 @@ function render() {
 
   const result = getOutcome({ entryCheck, validate, debt, debtMonths, addPrevious, sameValidDate, interiorResult,
     interiorStart, interiorEnd, iqama, permit, linked, period, previousStartEntered, previousStart, samePermitStart, unusedText, unusedPending,
-    interiorDuration, today, iqamaAfterPermit, shortGap, interiorPayload });
+    interiorDuration, today, iqamaAfterPermit, shortGap, interiorPayload, approvedMonths });
+  const approval = byId('approve-period');
+  show('approve-period', Boolean(result.suggestedMonths));
+  approval.dataset.months = result.suggestedMonths || '';
+  setText('approve-period', result.suggestedMonths ? 'اعتمدي ' + result.suggestedMonths + ' شهر' : '');
   byId('result').dataset.state = result.state;
   setText('decision', result.title);
   setText('assessment', result.explanation);
@@ -725,15 +760,32 @@ byId('interior-json').addEventListener('input', () => {
   byId('interior-start').value = parsed.start ?? '';
   byId('interior-end').value = parsed.end ?? '';
   byId('interior-duration').value = parsed.duration === undefined ? '' : String(parsed.duration);
+  setChoice('interior-result', parsed.kind === 'permit' ? 'found' : '');
   setText('json-status', parsed.kind === 'permit' ? 'تم استخراج البداية والنهاية والمدة.' :
     parsed.kind === 'invalid-id' ? 'Invalid ID — تحققي من رقم العامل أو رقم الحدود.' :
     parsed.kind === 'error' ? 'رد الداخلية يحتوي على خطأ وليس بيانات رخصة.' :
     parsed.kind === 'invalid' ? 'تعذر قراءة الرد؛ تحققي من JSON والحقول الثلاثة.' : '');
 });
+// A completed manually entered response can be used without having to choose "found" again.
+for (const id of ['interior-start', 'interior-end', 'interior-duration']) {
+  byId(id).addEventListener('input', () => {
+    if (value('interior-start').trim() && value('interior-end').trim() && value('interior-duration').trim()) setChoice('interior-result', 'found');
+  });
+}
+for (const id of ['permit-end', 'iqama-end', 'manual-gap', 'manual-order', 'manual-status']) {
+  byId(id).addEventListener('input', () => { byId('confirmed-linking-months').value = ''; });
+}
+byId('approve-period').addEventListener('click', () => {
+  const n = Number(byId('approve-period').dataset.months);
+  if (!Number.isSafeInteger(n) || n < 3 || n % 3 !== 0) return;
+  byId('confirmed-linking-months').value = String(n);
+  render();
+});
 form.addEventListener('input', render);
+form.addEventListener('change', render);
 form.addEventListener('reset', () => {
   requestAnimationFrame(() => {
-    byId('unused-calculator').open = false;
+    byId('unused-calculator').open = true;
     setText('copy-status', '');
     setText('json-status', '');
     render();
@@ -762,3 +814,4 @@ render();
 </script>
 </body>
 </html>
+
