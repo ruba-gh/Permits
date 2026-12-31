@@ -414,6 +414,12 @@ function isConfirmedShortGap(gap) {
   return Boolean(gap && (gap.months < 2 || (gap.months === 2 && gap.days === 0)));
 }
 
+// User-confirmed rule: a gap strictly greater than 200 calendar months
+// is referred to manual renewal, without the linking-sheet workflow.
+function requiresManualJawazat(gap) {
+  return Boolean(gap && (gap.months > 200 || (gap.months === 200 && gap.days > 0)));
+}
+
 function linkingMonths(gap) {
   const months = confirmedPeriodMonths(gap);
   return months !== null && months >= 3 && months % 3 === 0 ? months : null;
@@ -519,7 +525,11 @@ function checkValidateEntry(gap, order, status) {
 
 function getOutcome({ entryCheck, validate, debt, debtMonths, addPrevious, sameValidDate, interiorResult,
   interiorStart, interiorEnd, iqama, permit, linked, period, previousStartEntered, previousStart, samePermitStart, unusedText, unusedPending,
-  interiorDuration, today, iqamaAfterPermit, shortGap, interiorPayload, approvedMonths }) {
+  interiorDuration, today, iqamaAfterPermit, shortGap, interiorPayload, approvedMonths, manualJawazat }) {
+  if (manualJawazat) {
+    return outcome('closed', 'التجديد اليدوي من مكتب الجوازات', 'الفرق بين الرخصة والإقامة أكثر من ٢٠٠ شهر.',
+      'يرجى توجيه العميل للتجديد اليدوي من مكتب الجوازات');
+  }
   if (iqamaAfterPermit) {
     const fmt = d => isoDate(d).split('-').reverse().join('-');
     return outcome('closed', 'تم استخدام الرخصة في تجديد الإقامة', 'الإقامة سارية وتنتهي بعد أحدث رخصة. لا تنضاف للشيت.',
@@ -656,6 +666,7 @@ function render() {
   const dateGap = permit && iqama
     ? (permit >= iqama ? calendarDuration(iqama, permit) : calendarDuration(permit, iqama))
     : null;
+  const manualJawazat = requiresManualJawazat(manual ? gap : dateGap);
   const permitStatus = permit ? (isoDate(permit) >= today ? 'valid' : 'expired') : '';
   const manualShortGap = manual && manualStatus === 'valid' && manualOrder === 'permit' &&
     isConfirmedShortGap(gap) && (gap.months !== 0 || gap.days !== 0);
@@ -684,7 +695,9 @@ function render() {
   if (!manual && permit && iqama) {
     const order = permit > iqama ? 'الرخصة تنتهي بعد الإقامة. ' : permit < iqama ? 'الإقامة تنتهي بعد الرخصة. ' : '';
     dateNote = order + 'الفرق ' + formatDuration(dateGap) + '.';
-    if (permit > iqama && linkingMonths(dateGap) !== null) {
+    if (manualJawazat) {
+      dateNote += ' التجديد اليدوي من مكتب الجوازات.';
+    } else if (permit > iqama && linkingMonths(dateGap) !== null) {
       dateNote += ' مدة الربط عند الحاجة: ' + arabic.format(linkingMonths(dateGap)) + ' شهر.';
     } else if (permit > iqama && !shortGap && confirmedPeriodMonths(dateGap) === null) {
       const estimate = approximatePeriodMonths(iqama, permit);
@@ -697,7 +710,8 @@ function render() {
   setText('manual-gap-status', gapInvalid ? 'الأشهر والأيام · ٣ شهور و٢٠ يوم.' : '');
   if (manual && gap && manualOrder && !manualSameDate) {
     dateNote = manualOrder === 'permit' ? 'الرخصة تنتهي بعد الإقامة.' : 'الإقامة تنتهي بعد الرخصة.';
-    if (confirmedPeriodMonths(gap) !== null) dateNote += ' المدة المؤكدة: ' + arabic.format(confirmedPeriodMonths(gap)) + ' شهر.';
+    if (manualJawazat) dateNote += ' التجديد اليدوي من مكتب الجوازات.';
+    else if (confirmedPeriodMonths(gap) !== null) dateNote += ' المدة المؤكدة: ' + arabic.format(confirmedPeriodMonths(gap)) + ' شهر.';
   }
   setText('date-note', dateNote.trim());
   const knownDebtMonths = [3, 6, 9, 12].includes(debtMonths);
@@ -717,7 +731,7 @@ function render() {
 
   const result = getOutcome({ entryCheck, validate, debt, debtMonths, addPrevious, sameValidDate, interiorResult,
     interiorStart, interiorEnd, iqama, permit, linked, period, previousStartEntered, previousStart, samePermitStart, unusedText, unusedPending,
-    interiorDuration, today, iqamaAfterPermit, shortGap, interiorPayload, approvedMonths });
+    interiorDuration, today, iqamaAfterPermit, shortGap, interiorPayload, approvedMonths, manualJawazat });
   const approval = byId('approve-period');
   show('approve-period', Boolean(result.suggestedMonths));
   approval.dataset.months = result.suggestedMonths || '';
